@@ -3,6 +3,8 @@
     - Refer to email with subject "FW: [SRCC #57081] SCAN2 performance"
 - Sentieon instruction manual
     - https://support.sentieon.com/manual/introduction/intro/
+- Sentieon HPC cluster parallelization instructions
+    - https://github.com/Sentieon/Sentieon-cwl
 - Github running instructions
     - https://github.com/Sentieon/sentieon-dnascope-ml
 
