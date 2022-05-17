@@ -1,6 +1,8 @@
 # Sentieon instructions
 - Sentieon loading and license
     - Refer to email with subject "FW: [SRCC #57081] SCAN2 performance"
+- Sentieon instruction manual
+    - https://support.sentieon.com/manual/introduction/intro/
 - Github running instructions
     - https://github.com/Sentieon/sentieon-dnascope-ml
 

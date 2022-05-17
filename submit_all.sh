@@ -280,7 +280,7 @@ if [ $STEP -eq 0 ]; then
         -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
         ${PIPELINE_DIR}/submit_all.sh --step1 ${OPTIONS[@]}
 elif [ $STEP -eq 1 ]; then
-    echo "### Step 1 - Sentieon runner ### - START: $(date)" >> $PIPELINE_STATUS
+    echo "### Step 1 - BAM construction ### - START: $(date)" >> $PIPELINE_STATUS
     echo -e "\nsbatch --parsable -e $STD_ERR_OUT_DIR/%A_%x.err -o $STD_ERR_OUT_DIR/%A_%x.out \
         --array=1-${TEMP_JOB_COUNT} ${SCRIPT_DIR}/sentieon_runner.sh \
         $FASTQ_DIR $RESULTS_DIR $R1_SUFFIX $R2_SUFFIX\n" >> $PIPELINE_STATUS
