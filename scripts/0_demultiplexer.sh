@@ -40,4 +40,4 @@ BCL_SIZE=$(du -sh $RUN_DIR | cut -f 1)
 UND_SIZE=$(du -shc ${FASTQ_DIR}/Undetermined*.fastq.gz | tail -n 1 | cut -f 1)
 FASTQ_SIZE=$(ls ${FASTQ_DIR}/*.fastq.gz | grep -v "Undetermined\|extracted" | xargs du -shc | tail -n 1 | cut -f 1)
 echo -e "$BCL_SIZE run dir produced $UND_SIZE of undetermined fastq.gz and $FASTQ_SIZE of determined fastq.gz" >> $PIPELINE_STATUS
-echo "### Fastq processing step 0 - Demultiplexing ### - END: $(date)" >> $PIPELINE_STATUS
+    echo "### Step 0 - Demultiplexing ### - END: $(date)" >> $PIPELINE_STATUS
