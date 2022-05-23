@@ -305,11 +305,11 @@ elif [ $STEP -eq 1 ]; then
     echo "Submitting $TEMP_JOB_COUNT jobs for samples $TEMP_ARRAY_START to $(($TEMP_ARRAY_START + ${#TEMP_SAMPLE_ARRAY[@]} - 1))" >> $PIPELINE_STATUS
     TEMP_SAMPLES_STRING=$( IFS=$':'; echo "${TEMP_SAMPLE_ARRAY[*]}" )
     echo -e "\nsbatch --cpus-per-task $NUMBER_THREADS --parsable -e $STD_ERR_OUT_DIR/%A_%x.err -o $STD_ERR_OUT_DIR/%A_%x.out \
-        --array=1-${TEMP_JOB_COUNT} ${SCRIPT_DIR}/sentieon_BAM_construction.sh \
+        --array=1-${TEMP_JOB_COUNT} ${PIPELINE_DIR}/sentieon_BAM_construction.sh \
         $RESULTS_DIR $SKIP_TRIMMOMATIC $SCRIPT_DIR $TOOLS_DIR $R1_SUFFIX $R2_SUFFIX $REF_FASTA $NUMBER_THREADS $dbSNP \
         $TEMP_SAMPLES_STRING=$( IFS=$':'; echo "${TEMP_SAMPLE_ARRAY[*]}" )\n" >> $PIPELINE_STATUS
     DEPENDENCIES+=( $(sbatch --cpus-per-task $NUMBER_THREADS --parsable -e $STD_ERR_OUT_DIR/%A_%x.err -o $STD_ERR_OUT_DIR/%A_%x.out \
-        --array=1-${TEMP_JOB_COUNT} ${SCRIPT_DIR}/sentieon_BAM_construction.sh \
+        --array=1-${TEMP_JOB_COUNT} ${PIPELINE_DIR}/sentieon_BAM_construction.sh \
         $RESULTS_DIR $SKIP_TRIMMOMATIC $SCRIPT_DIR $TOOLS_DIR $R1_SUFFIX $R2_SUFFIX $REF_FASTA $NUMBER_THREADS $dbSNP \
         $TEMP_SAMPLES_STRING=$( IFS=$':'; echo "${TEMP_SAMPLE_ARRAY[*]}" )\n) )
     TEMP_ARRAY_START=$(($TEMP_ARRAY_START + $TEMP_ARRAY_INCREMENT))
