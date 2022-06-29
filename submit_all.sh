@@ -6,6 +6,7 @@
 #SBATCH --time=5:00:00
 #SBATCH --partition=cgawad
 
+
 PIPELINE_DIR="$( cd "$( dirname "$0" )" && pwd )"
 HELP="\
 Purpose: \n\t\
@@ -32,7 +33,14 @@ METHYLATION=1
 CIRCLE_MAP=1
 STEP=0
 TEMP_ARRAY_START=0
+SKIP_VARIANT_CALL=0
+ONLY_VARIANT_CALL=0
+SKIP_BAM=0
+MONOVAR=1
+GATK=1
 DEPENDENCIES=()
+NORMAL_SAMPLE_NAME=0
+BAM_DIR=0
 while [ "$1" != "" ]; do
     case $1 in
         -h | --help )           echo -e $HELP
@@ -90,21 +98,41 @@ while [ "$1" != "" ]; do
                                 ;;
         --skip_circle_map )     CIRCLE_MAP=0
                                 ;;
-        --step1 )               STEP=1
+        --step1 )               STEP=0
                                 ;;
         --step2 )               STEP=2
                                 ;;
         --step3 )               STEP=3
                                 ;;
-        --temp_array_start )    shift
+        --step4 )		STEP=4
+				;;
+	--step5 )		STEP=5
+				;;
+	--temp_array_start )    shift
                                 TEMP_ARRAY_START=$1
                                 ;;
         --slurm )               shift
                                 SLURM_OPTIONS=${@:1}
                                 ;;
+	--skip_variant_call )	SKIP_VARIANT_CALL=0
+				;;
+	--only_variant_call )	ONLY_VARIANT_CALL=0
+				;;
+	--normal_sample_name )  shift
+				NORMAL_SAMPLE_NAME=$1
+				;;
+	--skip_bam )            shift
+				SKIP_BAM=$1
+				;;
+	--bam_dir )		BAM_DIR=$1
+				;;
+	--sample_prefix )	shift
+				SAMPLE_PREFIX=$1
+				;;
     esac
     shift
 done
+
 
 # Hardcoded paths and variables
 PYTHON_LIBS="/home/groups/cgawad/python_libs/bin"
@@ -115,6 +143,8 @@ SCRIPT_DIR="${PIPELINE_DIR}/scripts"
 TOOLS_DIR="/oak/stanford/groups/cgawad/Sequencing_Analysis_Tools"
 ANNOVAR_DIR="/oak/stanford/groups/cgawad/Reference_Files/ANNOVAR"
 CLEAN_DEEP_SEQ_TOOL_DIR="${PIPELINE_DIR}/CleanDeepSeq_Tool"
+TRANCHE="99.9"
+
 
 # hg38 reference files
 REFERENCE_DIR="/oak/stanford/groups/cgawad/Reference_Files/GATK_Resource_Bundle_hg38"
@@ -130,6 +160,8 @@ SCATTERED_CALLING_DIR="${REFERENCE_DIR}/scattered_calling_intervals"
 EXOME_TARGETS_BED="${REFERENCE_DIR}/xgen-exome-research-panel-targets_grch38_3col.bed"
 EXOME_INTERVAL_LIST="${REFERENCE_DIR}/xgen-exome-research-panel-targets_grch38_5col.interval_list"
 INTERVAL_ARRAY=( $(echo $INTERVAL_STRING | sed 's/_/ /g') )
+ANNOVAR_GENOME_VERSION="hg38"
+
 
 # Ensure we have the requires variables set and set other variables
 if ([ -z $FASTQ_DIR ] && [ -z $RESULTS_DIR ]) || [ -z $PROJECT ] || [ -z $PIPELINE_DIR ]; then
@@ -211,6 +243,7 @@ if [ $STEP -eq 0 ] && [ -z $RUN_DIR ]; then
 fi
 
 
+#Output description of options used to pipeline status
 TEMP_PIPELINE_DIR="$( cd "$( dirname "$0" )" && pwd )"
 PIPELINE_STATUS=${STD_ERR_OUT_DIR}/${PROJECT}_pipeline_status.txt
 cd $RESULTS_DIR
@@ -257,97 +290,122 @@ if [ ! -z $SLURM_OPTIONS ]; then
 fi
 
 
-if [ $STEP -ne 0 ] && [ $ONLY_VARIANT_CALL -eq 0 ]; then
-    if [ -z $R1_SUFFIX ] || [ -z $R2_SUFFIX ]; then
-        R1_SUFFIX="_L001_R1_001.fastq.gz"
-        R2_SUFFIX="_L001_R2_001.fastq.gz"
-        if [ $(find ${FASTQ_DIR} -maxdepth 1 -name "*${R1_SUFFIX}" | wc -l) -eq 0 ]; then
-            R1_SUFFIX="_R1_001.fastq.gz"
-            R2_SUFFIX="_R2_001.fastq.gz"
-        fi
-    fi
-    SAMPLE_ARRAY=( $(find ${FASTQ_DIR} -maxdepth 1 -name "*${R1_SUFFIX}" -exec basename {} \; | \
-        grep -v "Undetermined" | sed "s/${R1_SUFFIX}//") )
-    if [ ${#SAMPLE_ARRAY[@]} -eq 0 ]; then
-        echo "No fastq.gz files found in the fastq directory. Exiting with code 1"
-        echo "No fastq.gz files found in the fastq directory. Exiting with code 1" >> $PIPELINE_STATUS
-        echo -e "END: $(date)" >> $PIPELINE_STATUS
-        exit 1
-    fi
-    if [ $STEP -eq 1 ]; then
-        echo -e "Number of samples: ${#SAMPLE_ARRAY[@]}\nSamples: ${SAMPLE_ARRAY[@]}" >> $PIPELINE_STATUS
-    fi
+#This if statement to skip bam is unecessary, delete later, should use --step options to skip steps
+if [ $STEP -le 1 ]; then
+		#Assign suffix and use to get sample names
+		if [ $STEP -ne 0 ] && [ $ONLY_VARIANT_CALL -eq 0 ]; then
+		    if [ -z $R1_SUFFIX ] || [ -z $R2_SUFFIX ]; then
+			R1_SUFFIX="_L001_R1_001.fastq.gz"
+			R2_SUFFIX="_L001_R2_001.fastq.gz"
+			if [ $(find ${FASTQ_DIR} -maxdepth 1 -name "*${R1_SUFFIX}" | wc -l) -eq 0 ]; then
+			    R1_SUFFIX="_R1_001.fastq.gz"
+			    R2_SUFFIX="_R2_001.fastq.gz"
+			fi
+		    fi
+		    SAMPLE_ARRAY=( $(find ${FASTQ_DIR} -maxdepth 1 -name "*${R1_SUFFIX}" -exec basename {} \;) ) 
+
+
+		   SAMPLE_ARRAY=( $(find ${FASTQ_DIR} -maxdepth 1 -name "*${R1_SUFFIX}" -exec basename {} \; | \
+			grep -v "Undetermined" | sed "s/${R1_SUFFIX}//") )
+		    if [ ${#SAMPLE_ARRAY[@]} -eq 0 ] && [ $STEP -le 1 ]; then
+			echo "No fastq.gz files found in the fastq directory. Exiting with code 1"
+			echo "No fastq.gz files found in the fastq directory. Exiting with code 1" >> $PIPELINE_STATUS
+			echo -e "END: $(date)" >> $PIPELINE_STATUS
+			exit 1
+		    fi
+		    if [ $STEP -eq 1 ]; then
+			echo -e "Number of samples: ${#SAMPLE_ARRAY[@]}\nSamples: ${SAMPLE_ARRAY[@]}" >> $PIPELINE_STATUS
+		    fi
+		fi
+
+		for SAMPLE in ${SAMPLE_ARRAY[@]}
+		do
+		    echo "Sample is: "$SAMPLE
+		done
+
+
+	#If step set to 0, demultiplex
+	if [ $STEP -eq 0 ]; then
+	    echo "### Step 0 - Demultiplexing ### - START: $(date)" >> $PIPELINE_STATUS
+	    echo -e "Run dir: $RUN_DIR\nSample sheet: $SAMPLE_SHEET" >> $PIPELINE_STATUS
+	    DEPENDENCIES+=( $(sbatch --parsable -e ${STD_ERR_OUT_DIR}/%A_%x.err -o ${STD_ERR_OUT_DIR}/%A_%x.out \
+		${SCRIPT_DIR}/0_demultiplexer.sh --run_dir $RUN_DIR --sample_sheet $SAMPLE_SHEET --fastq_dir $FASTQ_DIR \
+		--pipeline_status $PIPELINE_STATUS) )
+	    echo -e "\nsbatch --dependency=afterok:${DEPENDENCIES[0]} -J $PROJECT \
+		-e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
+		${PIPELINE_DIR}/submit_all.sh --step1 ${OPTIONS[@]}\n" >> $PIPELINE_STATUS
+	    sbatch --dependency=afterok:${DEPENDENCIES[0]} -J $PROJECT \
+		-e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
+		${PIPELINE_DIR}/submit_all.sh --step1 ${OPTIONS[@]}
+		
+
+		elif [ $STEP -eq 1 ]; then
+		    if [ $TEMP_ARRAY_START -eq 0 ]; then
+			echo "### Step 1 - BAM construction ### - START: $(date)" >> $PIPELINE_STATUS
+			JOB_COUNT=${#SAMPLE_ARRAY[@]}
+			echo -e "Jobs: $JOB_COUNT" >> $PIPELINE_STATUS
+			TEMP_ARRAY_START=1
+		    fi
+
+
+	#Prep sample array for sentieon_BAM_construction.sh and setup to queue mutlipe paralell jobs into slurm for each sample    
+	    TEMP_SAMPLE_ARRAY=( ${SAMPLE_ARRAY[@]:$(($TEMP_ARRAY_START - 1)):$TEMP_ARRAY_INCREMENT} )
+	    echo "temp sample array is :"${TEMP_SAMPLE_ARRAY}
+	    TEMP_JOB_COUNT=${#TEMP_SAMPLE_ARRAY[@]}
+	    echo "Submitting $TEMP_JOB_COUNT jobs for samples $TEMP_ARRAY_START to $(($TEMP_ARRAY_START + ${#TEMP_SAMPLE_ARRAY[@]} - 1))" >> $PIPELINE_STATUS
+	    TEMP_SAMPLES_STRING=$( IFS=$':'; echo "${TEMP_SAMPLE_ARRAY[*]}" )
+	    echo ${TEMP_SAMPLES_STRING}
+	    echo -e "\nsbatch --cpus-per-task $NUMBER_THREADS --parsable -e $STD_ERR_OUT_DIR/%A_%x.err -o $STD_ERR_OUT_DIR/%A_%x.out \
+		--array=1-${TEMP_JOB_COUNT} ${PIPELINE_DIR}/1_sentieon_BAM_construction.sh \
+		$RESULTS_DIR $SKIP_TRIMMOMATIC $SCRIPT_DIR $TOOLS_DIR $R1_SUFFIX $R2_SUFFIX $REF_FASTA $NUMBER_THREADS $TEMP_SAMPLES_STRING $DBSNP_VCF" >> $PIPELINE_STATUS
+	    DEPENDENCIES+=( $(sbatch --cpus-per-task $NUMBER_THREADS --parsable -e $STD_ERR_OUT_DIR/%A_%x.err -o $STD_ERR_OUT_DIR/%A_%x.out \
+		--array=1-${TEMP_JOB_COUNT} ${PIPELINE_DIR}/1_sentieon_BAM_construction.sh \
+		$RESULTS_DIR $SKIP_TRIMMOMATIC $SCRIPT_DIR $TOOLS_DIR $R1_SUFFIX $R2_SUFFIX $REF_FASTA $NUMBER_THREADS $TEMP_SAMPLES_STRING $FASTQ_DIR $DBSNP_VCF $PROJECT) )
+	    TEMP_ARRAY_START=$(($TEMP_ARRAY_START + $TEMP_ARRAY_INCREMENT))
+	     
+	    if [ $TEMP_ARRAY_START -le ${#SAMPLE_ARRAY[@]} ]; then
+		echo -e "\nsbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) -J $PROJECT \
+		    -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
+		    ${PIPELINE_DIR}/submit_all.sh --step1 --temp_array_start $TEMP_ARRAY_START ${OPTIONS[@]}\n" >> $PIPELINE_STATUS
+		sbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) -J $PROJECT \
+		    -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
+		    ${PIPELINE_DIR}/submit_all.sh --step1 --temp_array_start $TEMP_ARRAY_START ${OPTIONS[@]}
+	    else
+		echo -e "\nsbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) -J $PROJECT \
+		    -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
+		    ${PIPELINE_DIR}/submit_all.sh --step2 ${OPTIONS[@]}\n" >> $PIPELINE_STATUS
+		#Right now i am skipping straight to step3 because step 2 was supposed to be germline genotping but that happens in step 1 so whatever lol
+		sbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) -J $PROJECT \
+		    -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
+		    ${PIPELINE_DIR}/submit_all.sh --step3 ${OPTIONS[@]}
+	    fi
+	fi
 fi
 
+#elif [ $STEP -eq 2 ]; then
+#    SAMPLE_COUNT=1
+#    MISSING_BAMS=0
+#    BAMS_FOUND=0
+#    for SAMPLE in ${SAMPLE_ARRAY[@]}; do
+#        if [ ! -f ${SAMPLE}${BAM_SUFFIX} ]; then
+#            echo "Sample number ${SAMPLE_COUNT} not found - ${SAMPLE}${BAM_SUFFIX} file not found"
+#            echo "Sample number ${SAMPLE_COUNT} not found - ${SAMPLE}${BAM_SUFFIX} file not found" >> $PIPELINE_STATUS
+#            MISSING_BAMS=$((MISSING_BAMS+1))
+#        else
+#            BAMS_FOUND=$((BAMS_FOUND+1))
+#        fi
+#        SAMPLE_COUNT=$((SAMPLE_COUNT+1))
+#    done
+#    if [ $MISSING_BAMS -ne 0 ]; then
+#        echo "$BAMS_FOUND BAM files found but expected ${#SAMPLE_ARRAY[@]}"
+#        echo "$BAMS_FOUND BAM files found but expected ${#SAMPLE_ARRAY[@]}" >> $PIPELINE_STATUS
+#    fi
+#    echo "### Step 1 - Sentieon BAM construction ### - END: $(date)" >> $PIPELINE_STATUS
 
-if [ $STEP -eq 0 ]; then
-    echo "### Step 0 - Demultiplexing ### - START: $(date)" >> $PIPELINE_STATUS
-    echo -e "Run dir: $RUN_DIR\nSample sheet: $SAMPLE_SHEET" >> $PIPELINE_STATUS
-    DEPENDENCIES+=( $(sbatch --parsable -e ${STD_ERR_OUT_DIR}/%A_%x.err -o ${STD_ERR_OUT_DIR}/%A_%x.out \
-        ${SCRIPT_DIR}/0_demultiplexer.sh --run_dir $RUN_DIR --sample_sheet $SAMPLE_SHEET --fastq_dir $FASTQ_DIR \
-        --pipeline_status $PIPELINE_STATUS) )
-    echo -e "\nsbatch --dependency=afterok:${DEPENDENCIES[0]} -J $PROJECT \
-        -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
-        ${PIPELINE_DIR}/submit_all.sh --step1 ${OPTIONS[@]}\n" >> $PIPELINE_STATUS
-    sbatch --dependency=afterok:${DEPENDENCIES[0]} -J $PROJECT \
-        -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
-        ${PIPELINE_DIR}/submit_all.sh --step1 ${OPTIONS[@]}
-elif [ $STEP -eq 1 ]; then
-    if [ $TEMP_ARRAY_START -eq 0 ]; then
-        echo "### Step 1 - BAM construction ### - START: $(date)" >> $PIPELINE_STATUS
-        JOB_COUNT=${#SAMPLE_ARRAY[@]}
-        echo -e "Jobs: $JOB_COUNT" >> $PIPELINE_STATUS
-        TEMP_ARRAY_START=1
-    fi
-    
-    TEMP_SAMPLE_ARRAY=( ${SAMPLE_ARRAY[@]:$(($TEMP_ARRAY_START - 1)):$TEMP_ARRAY_INCREMENT} )
-    TEMP_JOB_COUNT=${#TEMP_SAMPLE_ARRAY[@]}
-    echo "Submitting $TEMP_JOB_COUNT jobs for samples $TEMP_ARRAY_START to $(($TEMP_ARRAY_START + ${#TEMP_SAMPLE_ARRAY[@]} - 1))" >> $PIPELINE_STATUS
-    TEMP_SAMPLES_STRING=$( IFS=$':'; echo "${TEMP_SAMPLE_ARRAY[*]}" )
-    echo -e "\nsbatch --cpus-per-task $NUMBER_THREADS --parsable -e $STD_ERR_OUT_DIR/%A_%x.err -o $STD_ERR_OUT_DIR/%A_%x.out \
-        --array=1-${TEMP_JOB_COUNT} ${PIPELINE_DIR}/sentieon_BAM_construction.sh \
-        $RESULTS_DIR $SKIP_TRIMMOMATIC $SCRIPT_DIR $TOOLS_DIR $R1_SUFFIX $R2_SUFFIX $REF_FASTA $NUMBER_THREADS $dbSNP \
-        $TEMP_SAMPLES_STRING=$( IFS=$':'; echo "${TEMP_SAMPLE_ARRAY[*]}" )\n" >> $PIPELINE_STATUS
-    DEPENDENCIES+=( $(sbatch --cpus-per-task $NUMBER_THREADS --parsable -e $STD_ERR_OUT_DIR/%A_%x.err -o $STD_ERR_OUT_DIR/%A_%x.out \
-        --array=1-${TEMP_JOB_COUNT} ${PIPELINE_DIR}/sentieon_BAM_construction.sh \
-        $RESULTS_DIR $SKIP_TRIMMOMATIC $SCRIPT_DIR $TOOLS_DIR $R1_SUFFIX $R2_SUFFIX $REF_FASTA $NUMBER_THREADS $dbSNP \
-        $TEMP_SAMPLES_STRING=$( IFS=$':'; echo "${TEMP_SAMPLE_ARRAY[*]}" )\n) )
-    TEMP_ARRAY_START=$(($TEMP_ARRAY_START + $TEMP_ARRAY_INCREMENT))
-    
-    if [ $TEMP_ARRAY_START -le ${#SAMPLE_ARRAY[@]} ]; then
-        echo -e "\nsbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) -J $PROJECT \
-            -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
-            ${PIPELINE_DIR}/submit_all.sh --step1 --temp_array_start $TEMP_ARRAY_START ${OPTIONS[@]}\n" >> $PIPELINE_STATUS
-        sbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) -J $PROJECT \
-            -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
-            ${PIPELINE_DIR}/submit_all.sh --step1 --temp_array_start $TEMP_ARRAY_START ${OPTIONS[@]}
-    else
-        echo -e "\nsbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) -J $PROJECT \
-            -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
-            ${PIPELINE_DIR}/submit_all.sh --step2 ${OPTIONS[@]}\n" >> $PIPELINE_STATUS
-        sbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) -J $PROJECT \
-            -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
-            ${PIPELINE_DIR}/submit_all.sh --step2 ${OPTIONS[@]}
-    fi
-elif [ $STEP -eq 2 ]; then
-    SAMPLE_COUNT=1
-    MISSING_BAMS=0
-    BAMS_FOUND=0
-    for SAMPLE in ${SAMPLE_ARRAY[@]}; do
-        if [ ! -f ${SAMPLE}${BAM_SUFFIX} ]; then
-            echo "Sample number ${SAMPLE_COUNT} not found - ${SAMPLE}${BAM_SUFFIX} file not found"
-            echo "Sample number ${SAMPLE_COUNT} not found - ${SAMPLE}${BAM_SUFFIX} file not found" >> $PIPELINE_STATUS
-            MISSING_BAMS=$((MISSING_BAMS+1))
-        else
-            BAMS_FOUND=$((BAMS_FOUND+1))
-        fi
-        SAMPLE_COUNT=$((SAMPLE_COUNT+1))
-    done
-    if [ $MISSING_BAMS -ne 0 ]; then
-        echo "$BAMS_FOUND BAM files found but expected ${#SAMPLE_ARRAY[@]}"
-        echo "$BAMS_FOUND BAM files found but expected ${#SAMPLE_ARRAY[@]}" >> $PIPELINE_STATUS
-    fi
-    echo "### Step 1 - Sentieon BAM construction ### - END: $(date)" >> $PIPELINE_STATUS
+#echo "Sample is "${SAMPLE_ARRAY}
+#echo "Temp sample is "${TEMP_SAMPLE_ARRAY}
+
+
 
     # TODO add QC metric code from the old_3_process.samples.sh script into the sentieon_BAM_construction.sh script above
     # TODO follow that script up with a script for the code below that summarizes those metrics
@@ -435,17 +493,17 @@ elif [ $STEP -eq 2 ]; then
     #         --results_dir ${RESULTS_DIR}/${PROJECT}_mosdepth_Results ${METHYLATION_OPTIONS[@]}\n" >> $PIPELINE_STATUS
     #     sbatch -e $STD_ERR_OUT_DIR/%A_%a_%x.err -o $STD_ERR_OUT_DIR/%A_%a_%x.out \
     #         --array=1-${JOB_COUNT} ${SCRIPT_DIR}/mosdepth.sh \
-    #         --bam_dir $RESULTS_DIR --bam_suffix $BAM_SUFFIX \
+    #         --bam_dir $RESULTS_DIR --bam_suffix $
     #         --results_dir ${RESULTS_DIR}/${PROJECT}_mosdepth_Results ${METHYLATION_OPTIONS[@]}
     #     echo "Submitted asynchronous Scan2 analysis job" >> $PIPELINE_STATUS
     # fi
 
 
-    echo "### Step 2 - Variant call ### - START: $(date)" >> $PIPELINE_STATUS
+
+
     # TODO Figure out how to perform joint genotyping with Sentieon, the code of which will probably be best placed here
     # TODO Circle Map should be left for future implementation. Add a script for the code at the end of GATK_3_process_variants.sh that will have Scan2 followed by SigProfiler utilizing the resulting VCF files
-
-
+    # SHAWN: I think haplotyper call in sentieon_BAM_construction.sh performs joint genotyping? need to double check with David 
     # echo -e "\nsbatch --parsable -e $STD_ERR_OUT_DIR/%A_%x.err -o $STD_ERR_OUT_DIR/%A_%x.out \
     #     ${SCRIPT_DIR}/GATK_3_process_variants.sh \
     #     $RESULTS_DIR $GENOME_VERSION $PROJECT $TARGETED $TOOLS_DIR $INTERVAL_STRING $REFERENCE_DIR \
@@ -481,19 +539,114 @@ elif [ $STEP -eq 2 ]; then
     #         $RESULTS_DIR $REF_FASTA $BAM_SUFFIX $SAMPLES_STRING $FINAL_SNPS $FINAL_INDELS
     #     echo "Submitted asynchronous Circle Map analysis job" >> $PIPELINE_STATUS
     # fi
+#Once sentieon_BAM_construction is done we check to see if final files made appropriately and exit
 
-    echo -e "\nsbatch --dependency=afterany:$( IFS=$':'; echo "$DEPENDENCIES" ) -J $PROJECT \
-        -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
-        ${PIPELINE_DIR}/submit_all.sh --step3 ${OPTIONS[@]}\n" >> $PIPELINE_STATUS
-    sbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) -J $PROJECT \
-        -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
-        ${PIPELINE_DIR}/submit_all.sh --step3 ${OPTIONS[@]}
-elif [ $STEP -eq 3 ]; then
-    echo "### Step 2 - Variant call ### - END: $(date)" >> $PIPELINE_STATUS
-    if [ ! -f ${PROJECT}.merged.vcf.gz ]; then
-        echo "Final file ${PROJECT}.merged.vcf.gz not found. Exiting with code 1"
-        echo "${PROJECT}.merged.vcf.gz file not found. Exiting with code 1" >> $PIPELINE_STATUS
-        exit 1
+
+#TODO-Get the variant calls to work and properly use this script's STEP stuff, i think just adding new steps is the way to go
+#TODO-Make script to generate panel of normal file ONCE, I think I'm just going to make a script you run seperately to do this
+
+#if [ $STEP -eq 2 ]; then
+	#TODO- this should probably be deleted, or updated to do germline variant calling if don't want to do it in sentieon_BAM_construction
+#	echo "### Step 2 - Variant call ### - START: $(date)" >> $PIPELINE_STATUS
+#	SAMPLE_ARRAY=( $(find ${RESULTS_DIR} -maxdepth 1 -name "${SAMPLE_PREFIX}*.deduped_sorted.bam" ! -name "*${NORMAL_SAMPLE_NAME}*" -exec basename {} \;) ) 
+#	echo $SAMPLE_ARRAY
+#	JOB_COUNT=${#SAMPLE_ARRAY[@]}
+#	TEMP_ARRAY_START=1
+#	TEMP_SAMPLE_ARRAY=( ${SAMPLE_ARRAY[@]:$($TEMP_ARRAY_START - 1)} )
+#	echo "temp sample array is :"${TEMP_SAMPLE_ARRAY}
+#	TEMP_JOB_COUNT=${#TEMP_SAMPLE_ARRAY[@]}
+#	echo "Submitting $TEMP_JOB_COUNT jobs for samples $TEMP_ARRAY_START to $(($TEMP_ARRAY_START + ${#TEMP_SAMPLE_ARRAY[@]} - 1))" >> $PIPELINE_STATUS
+#	TEMP_SAMPLES_STRING=$( IFS=$':'; echo "${TEMP_SAMPLE_ARRAY[*]}" )
+#	echo ${TEMP_SAMPLES_STRING}
+#
+#	DEPENDENCIES+=( $(sbatch --dependency=afterok:$( IFS=$':'; echo "${DEPENDENCIES[*]}" )  --cpus-per-task $NUMBER_THREADS --parsable -e $STD_ERR_OUT_DIR/%A_somatic_variant_call.err -o $STD_ERR_OUT_DIR/%A_somatic_variant_call.out \
+#	--array=1-$TEMP_JOB_COUNT ${PIPELINE_DIR}/2_somatic_variant_calling.sh \
+#	$RESULTS_DIR $SKIP_TRIMMOMATIC $SCRIPT_DIR $TOOLS_DIR $R1_SUFFIX $R2_SUFFIX $REF_FASTA $NUMBER_THREADS $TEMP_SAMPLES_STRING $FASTQ_DIR $DBSNP_VCF $PROJECT $NORMAL_SAMPLE_NAME $BAM_DIR) )
+#
+#	TEMP_ARRAY_START=$(($TEMP_ARRAY_START + $TEMP_ARRAY_INCREMENT))
+	     
+#	    echo -e "\nsbatch --dependency=afterany:$( IFS=$':'; echo "$DEPENDENCIES" ) -J $PROJECT \
+#		-e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
+#		${PIPELINE_DIR}/submit_all.sh --step3 ${OPTIONS[@]}\n" >> $PIPELINE_STATUS
+
+#	    sbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) -J $PROJECT \
+#		-e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
+#		${PIPELINE_DIR}/submit_all.sh --step3 ${OPTIONS[@]}
+#fi
+
+if [ $STEP -eq 3 ]; then
+    if [ -n $NORMAL_SAMPLE_NAME ]; then
+	echo "### Somatic Variant Call Step ### - START: $(date)"
+	echo ${RESULTS_DIR}
+	echo "Sample prefix is: ${SAMPLE_PREFIX}"
+	echo "Normal sample Sname is ${NORMAL_SAMPLE_NAME}"
+	TEMP_ARRAY_INCREMENT=1000
+	SAMPLE_ARRAY=( $(find ${RESULTS_DIR} -maxdepth 1 -name "${SAMPLE_PREFIX}*.deduped_sorted.bam" -exec basename {} \;) )
+	JOB_COUNT=${#SAMPLE_ARRAY[@]} 
+	TEMP_ARRAY_START=1
+	TEMP_SAMPLE_ARRAY=( ${SAMPLE_ARRAY[@]:$(($TEMP_ARRAY_START - 1)):$TEMP_ARRAY_INCREMENT} )
+	echo "temp sample array is :"${TEMP_SAMPLE_ARRAY}
+	TEMP_JOB_COUNT=${#TEMP_SAMPLE_ARRAY[@]}
+	echo "Submitting $TEMP_JOB_COUNT jobs for samples $TEMP_ARRAY_START to $(($TEMP_ARRAY_START + ${#TEMP_SAMPLE_ARRAY[@]} - 1))" >> $PIPELINE_STATUS
+	TEMP_SAMPLES_STRING=$( IFS=$':'; echo "${TEMP_SAMPLE_ARRAY[*]}" ) 
+	echo ${TEMP_SAMPLES_STRING}
+	echo "dependencies are: ${DEPENDENCIES[*]}" 
+	DEPENDENCIES+=( $(sbatch --cpus-per-task $NUMBER_THREADS --parsable -e $STD_ERR_OUT_DIR/%A_somatic_variant_call.err -o $STD_ERR_OUT_DIR/%A_somatic_variant_call.out \
+	--array=1-${TEMP_JOB_COUNT} ${PIPELINE_DIR}/3_somatic_variant_calling.sh \
+	$RESULTS_DIR $REFERENCE_DIR $REF_FASTA $NUMBER_THREADS $NORMAL_SAMPLE_NAME $SAMPLE_PREFIX $TEMP_SAMPLES_STRING) )
+
+	TEMP_ARRAY_START=$(($TEMP_ARRAY_START + $TEMP_ARRAY_INCREMENT))
+
+	    echo -e "\nsbatch --dependency=afterany:$( IFS=$':'; echo "$DEPENDENCIES" ) -J $PROJECT \
+		-e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
+		${PIPELINE_DIR}/submit_all.sh --step4 ${OPTIONS[@]}\n" >> $PIPELINE_STATUS
     fi
-    echo -e "END: $(date)" >> $PIPELINE_STATUS
+    sbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) -J $PROJECT \
+	-e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
+	${PIPELINE_DIR}/submit_all.sh --step4 ${OPTIONS[@]}
 fi
+
+######TODO########
+#Do joint calling and merge somatic variant files if they exist
+if [ $STEP -eq 4 ]; then
+	echo "### Merging and Joint genotyping ### - Start: $(date)"
+	echo "normal sample name is: ${NORMAL_SAMPLE_NAME}"
+	echo "$(find -name "${SAMPLE_PREFIX}*.vcf")"
+	if [ -n $NORMAL_SAMPLE_NAME ] && [ -n "$(find -name "${SAMPLE_PREFIX}*.vcf")" ]; then
+
+		DEPENDENCIES+=( $(sbatch --cpus-per-task $NUMBER_THREADS --parsable -e $STD_ERR_OUT_DIR/%A_vcf_concat.err -o $STD_ERR_OUT_DIR/%A_vcf_concat.out ${PIPELINE_DIR}/4_vcf_concat.sh $RESULTS_DIR $SAMPLE_PREFIX) )
+	fi
+	if [ -n $(find -name "${SAMPLE_PREFIX}*.g.vcf") ]; then 
+		ml purge
+		ml biology bwa samtools java
+		module load biology sentieon/202112.01
+		export SENTIEON_INSTALL_DIR=/share/software/user/restricted/sentieon/202112.01/ #your Sentieon package location
+		export SENTIEON_LICENSE=license4.stanford.edu:5443 #your license file location
+		cd ${RESULTS_DIR}
+		JOINT_VCF="${SAMPLE_PREFIX}_joint_germline_merged.vcf"
+		sentieon driver -r $REF_FASTA --algo GVCFtyper ${JOINT_VCF} ${SAMPLE_PREFIX}*.g.vcf
+				
+
+#		DEPENDENCIES+=( $(sbatch --cpus-per-task $NUMBER_THREADS --parsable -e $STD_ERR_OUT_DIR/%A_germline_variant_call.err -o $STD_ERR_OUT_DIR/%A_germline_variant_call.out \
+#		${PIPELINE_DIR}/4_joint_genotyping.sh \
+#		$RESULTS_DIR $REFERENCE_DIR $REF_FASTA $NUMBER_THREADS) )
+	fi
+	
+	    sbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) -J $PROJECT \
+		-e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
+		${PIPELINE_DIR}/submit_all.sh --step5 ${OPTIONS[@]}
+fi
+
+####TODO#####
+#Annotate the merged files
+if [ $STEP -eq 5 ]; then
+	echo "### Annotating Files ### - Start: $(date)"
+	SAMPLE=$( (find ${RESULTS_DIR} -name "${SAMPLE_PREFIX}*merged*.vcf" -exec basename {} \;) )
+	echo -e "\nsbatch --dependency=afterany:$( IFS=$':'; echo "$DEPENDENCIES" ) -J $PROJECT \
+	-e ${STD_ERR_OUT_DIR}/%A_annotate_%x.err -o ${STD_ERR_OUT_DIR}/%A_annotate_%x.out" >> $PIPELINE_STATUS
+	DEPENDENCIES+=( $(sbatch --cpus-per-task $NUMBER_THREADS --parsable -e $STD_ERR_OUT_DIR/%A_annotate_%x.err -o $STD_ERR_OUT_DIR/%A_annotate_%x.out ${PIPELINE_DIR}/5_annovar.sh \
+		$SAMPLE $TRANCHE $PIPELINE_DIR $ANNOVAR_GENOME_VERSION $ANNOVAR_DIR $TOOLS_DIR $RESULTS_DIR) )
+
+fi
+
+echo "### submit_all cycle done ### Finished: $(date)"
