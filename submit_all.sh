@@ -7,7 +7,9 @@
 #SBATCH --partition=cgawad
 #SBATCH --mem=30G
 
-PIPELINE_DIR="$( cd "$( dirname "$0" )" && pwd )"
+#PIPELINE_DIR="$( cd "$( dirname "$0" )" && pwd )"
+
+PIPELINE_DIR="/oak/stanford/groups/cgawad/Scripts/Sentieon_Pipeline"
 HELP="\
 Purpose: \n\t\
     This pipeline is built to run Sentieon \n\n\
@@ -16,9 +18,9 @@ Optional arguments: \n\
 Defaults: \n\t\
      \n\n\
 Run after demultiplexing: \n\t\
-    sh ${PIPELINE_DIR}/sentieon_only_submit_all.sh --fastq_dir /oak/stanford/groups/cgawad/MRD_project/ --project MRD_project \n\n\
+    sh ${PIPELINE_DIR}/submit_all.sh --fastq_dir /oak/stanford/groups/cgawad/MRD_project/ --project MRD_project \n\n\
 Run with demultiplexing: \n\t\
-    sh ${PIPELINE_DIR}/sentieon_only_submit_all.sh --run_dir /oak/stanford/groups/cgawad/Illumina_Data/MiniSeq/191126_MN01236_0003_A000H2WWHT --fastq_dir /oak/stanford/groups/cgawad/MRD_project/ --project MRD_project \n\n\
+    sh ${PIPELINE_DIR}/submit_all.sh --run_dir /oak/stanford/groups/cgawad/Illumina_Data/MiniSeq/191126_MN01236_0003_A000H2WWHT --fastq_dir /oak/stanford/groups/cgawad/MRD_project/ --project MRD_project \n\n\
 For more information, read the README.md"
 
 # Reads in command line option arguments and assigns them to variables
@@ -213,7 +215,7 @@ fi
 #fi
 
 # Make results and std error output directories if they don't exist
-#Have to put OPTIONS+= any arguments you want to continually be used through cycles of sentieon_only_submit_all.sh
+#Have to put OPTIONS+= any arguments you want to continually be used through cycles of submit_all.sh
 
 #if [ ! -d $FASTQ_DIR ]; then
 #    FASTQ_DIR=$SCRATCH/$PROJECT/fastqs
@@ -380,8 +382,8 @@ fi
 if [ ! -z $SLURM_OPTIONS ]; then
     echo "Option: Slurm - entire pipeline run will be queued with user parameters" >> $PIPELINE_STATUS
     sbatch -J $PROJECT ${SLURM_OPTIONS[@]} \
-        -e ${STD_ERR_OUT_DIR}/%A_sentieon_only_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_sentieon_only_submit_all_%x.out \
-        ${PIPELINE_DIR}/sentieon_only_submit_all.sh ${OPTIONS[@]}
+        -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
+        ${PIPELINE_DIR}/submit_all.sh ${OPTIONS[@]}
     exit 0
 fi
 
@@ -433,11 +435,11 @@ if [ $STEP -le 1 ]; then
 		${SCRIPT_DIR}/0_demultiplexer.sh --run_dir $RUN_DIR --sample_sheet $SAMPLE_SHEET --fastq_dir $FASTQ_DIR \
 		--pipeline_status $PIPELINE_STATUS) )
 	    echo -e "\nsbatch --dependency=afterok:${DEPENDENCIES[0]} -J $PROJECT \
-		-e ${STD_ERR_OUT_DIR}/%A_sentieon_only_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_sentieon_only_submit_all_%x.out \
-		${PIPELINE_DIR}/sentieon_only_submit_all.sh --step1 ${OPTIONS[@]}\n" >> $PIPELINE_STATUS
+		-e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
+		${PIPELINE_DIR}/submit_all.sh --step1 ${OPTIONS[@]}\n" >> $PIPELINE_STATUS
 	    sbatch --dependency=afterok:${DEPENDENCIES[0]} -J $PROJECT \
-		-e ${STD_ERR_OUT_DIR}/%A_sentieon_only_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_sentieon_only_submit_all_%x.out \
-		${PIPELINE_DIR}/sentieon_only_submit_all.sh --step1 ${OPTIONS[@]}
+		-e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
+		${PIPELINE_DIR}/submit_all.sh --step1 ${OPTIONS[@]}
 
 
 		elif [ $STEP -eq 1 ]; then
@@ -484,20 +486,20 @@ if [ $STEP -le 1 ]; then
 #honestly i don't understand the point of the code belo2
 #	    if [ $TEMP_ARRAY_START -le ${#SAMPLE_ARRAY[@]} ]; then
 #		echo -e "\nsbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) -J $PROJECT \
-#		    -e ${STD_ERR_OUT_DIR}/%A_sentieon_only_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_sentieon_only_submit_all_%x.out \
-#		    ${PIPELINE_DIR}/sentieon_only_submit_all.sh --step1 --temp_array_start $TEMP_ARRAY_START ${OPTIONS[@]}\n" >> $PIPELINE_STATUS
+#		    -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
+#		    ${PIPELINE_DIR}/submit_all.sh --step1 --temp_array_start $TEMP_ARRAY_START ${OPTIONS[@]}\n" >> $PIPELINE_STATUS
 #		sbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) -J $PROJECT \
-#		    -e ${STD_ERR_OUT_DIR}/%A_sentieon_only_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_sentieon_only_submit_all_%x.out \
-#		    ${PIPELINE_DIR}/sentieon_only_submit_all.sh --step1 --temp_array_start $TEMP_ARRAY_START ${OPTIONS[@]}
+#		    -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
+#		    ${PIPELINE_DIR}/submit_all.sh --step1 --temp_array_start $TEMP_ARRAY_START ${OPTIONS[@]}
 #	    else
 #		echo -e "\nsbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) -J $PROJECT \
-#		    -e ${STD_ERR_OUT_DIR}/%A_sentieon_only_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_sentieon_only_submit_all_%x.out \
-#		    ${PIPELINE_DIR}/sentieon_only_submit_all.sh --step2 ${OPTIONS[@]}\n" >> $PIPELINE_STATUS
+#		    -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
+#		    ${PIPELINE_DIR}/submit_all.sh --step2 ${OPTIONS[@]}\n" >> $PIPELINE_STATUS
 
 #	    fi
 		sbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) -J $PROJECT \
-		    -e ${STD_ERR_OUT_DIR}/%A_sentieon_only_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_sentieon_only_submit_all_%x.out \
-		    ${PIPELINE_DIR}/sentieon_only_submit_all.sh --stepQC ${OPTIONS[@]}
+		    -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
+		    ${PIPELINE_DIR}/submit_all.sh --stepQC ${OPTIONS[@]}
 	fi
 fi
 
@@ -540,8 +542,8 @@ if [ $STEP -eq 15 ]; then
 		--results_dir $RESULTS_DIR --skip_trimmomatic $SKIP_TRIMMOMATIC --script_dir $SCRIPT_DIR --tools_dir $TOOLS_DIR --r1_suffix $R1_SUFFIX --r2_suffix $R2_SUFFIX --ref_fasta $REF_FASTA --number_threads $NUMBER_THREADS --sample_string $TEMP_SAMPLES_STRING --fastq_dir $FASTQ_DIR --dbSNP $DBSNP_VCF --project $PROJECT --skip_bam $SKIP_BAM --targeted $TARGETED --std_err_out_dir $STD_ERR_OUT_DIR --targets_bed $TARGETS_BED --interval_list $INTERVAL_LIST) )
 
 		sbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) -J $PROJECT \
-		    -e ${STD_ERR_OUT_DIR}/%A_sentieon_only_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_sentieon_only_submit_all_%x.out \
-		    ${PIPELINE_DIR}/sentieon_only_submit_all.sh --step3 ${OPTIONS[@]}
+		    -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
+		    ${PIPELINE_DIR}/submit_all.sh --step2 ${OPTIONS[@]}
 
 
 fi
@@ -562,21 +564,32 @@ if [ $STEP -eq 2 ]; then
         -e ${STD_ERR_OUT_DIR}/%A_scan2_%x.err -o ${STD_ERR_OUT_DIR}/%A_scan2_%x.out" >> $PIPELINE_STATUS
 	VCF_PATH="${OUTPUT_DIR}${SAMPLE_PREFIX}_svc_merged.vcf"
 	NORMAL_PATH="${RESULTS_DIR}/${NORMAL_SAMPLE_NAME}.realigned_deduped_sorted.bam"
-	sbatch --time=7-00:00:00 --cpus-per-task=10 --mem=150G --parsable -e $STD_ERR_OUT_DIR/%A_scan2_%x.err -o $STD_ERR_OUT_DIR/%A_scan2_%x.out ${PIPELINE_DIR}/2_scan2.sh --project $PROJECT --results_dir $RESULTS_DIR --genome_version $ANNOVAR_GENOME_VERSION --script_dir $SCRIPT_DIR --sample_prefix $SAMPLE_PREFIX --normal_path $NORMAL_PATH --sample_string $TEMP_SAMPLES_STRING --vcf_path $VCF_PATH --std_err_out $STD_ERR_OUT_DIR --normal_name $NORMAL_SAMPLE_NAME --cross_dir $CROSS_SAMPLE_DIR
-	#sbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) -J $PROJECT \
-        #            -e ${STD_ERR_OUT_DIR}/%A_sentieon_only_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_sentieon_only_submit_all_%x.out \
-        #            ${PIPELINE_DIR}/sentieon_only_submit_all.sh --step3 ${OPTIONS[@]} --array=1-${TEMP_JOB_COUNT}
+	#For SCAN2 should only include autosomal chromosomes for WGS
+	if [ $TARGETED -eq 0 ]; then
+		INTERVAL_LIST="${REFERENCE_DIR}/GATK_Resource_Bundle_hg38/Homo_sapiens_assembly38_n22chr.bed"
+	else
+		INTERVAL_LIST="${REFERENCE_DIR}/GATK_Resource_Bundle_hg38/xgen-exome-research-panel_targets_grch38_n22chr_noXYUns.interval_list"
+	fi
+	sbatch --time=7-00:00:00 --parsable -e $STD_ERR_OUT_DIR/%A_scan2_%x.err -o $STD_ERR_OUT_DIR/%A_scan2_%x.out ${PIPELINE_DIR}/2_scan2.sh --project $PROJECT --results_dir $RESULTS_DIR --genome_version $ANNOVAR_GENOME_VERSION --script_dir $SCRIPT_DIR --sample_prefix $SAMPLE_PREFIX --normal_path $NORMAL_PATH --sample_string $TEMP_SAMPLES_STRING --vcf_path $VCF_PATH --std_err_out $STD_ERR_OUT_DIR --normal_name $NORMAL_SAMPLE_NAME --cross_dir $CROSS_SAMPLE_DIR --pipeline_dir $PIPELINE_DIR --final_dir $FINAL_DIR --targeted $TARGETED --targets_bed $TARGETS_BED --interval_list $INTERVAL_LIST --annovar_dir $ANNOVAR_DIR
+ 	#sbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) -J $PROJECT \
+        #            -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
+        #            ${PIPELINE_DIR}/submit_all.sh --step3 ${OPTIONS[@]} --array=1-${TEMP_JOB_COUNT}
 	###comment this after testing###
+	#exit 	
+	sbatch -J $PROJECT \
+                    -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
+                    ${PIPELINE_DIR}/submit_all.sh --step3 ${OPTIONS[@]}
 fi
 
 if [ $STEP -eq 3 ]; then
 	echo "options are ${OPTIONS[@]}"
-	mkdir ${RESULTS_DIR}/ginkgo_outputs
-	BAM_REGEX=".recalibrated_realigned_deduped_sorted.bam"
+	echo RESULTS DIR IS $RESULTS_DIR
+	mkdir -p ${RESULTS_DIR}/ginkgo_outputs
+	BAM_REGEX="recalibrated_realigned_deduped_sorted.bam"
 	sbatch -J $PROJECT \
-		-e ${STD_ERR_OUT_DIR}/%A_ginkgo_%x.err -o ${STD_ERR_OUT_DIR}/%A_sentieon_only_submit_all_%x.out \
+		-e ${STD_ERR_OUT_DIR}/%A_ginkgo_%x.err -o ${STD_ERR_OUT_DIR}/%A_ginkgo_%x.out \
 		${PIPELINE_DIR}/2_ginkgo_cnv.sh --new_5M_folder $RESULTS_DIR/${PROJECT}_5M_Read_BAM_Files \
-		--bam_dir $RESULTS_DIR --results_dir $RESULTS_DIR/${PROJECT}_Ginkgo_CNV_Analysis --bam_regex ${BAM_REGEX}
+		--bam_dir $RESULTS_DIR --results_dir $RESULTS_DIR --final_dir $FINAL_DIR --bam_regex ${BAM_REGEX} 
 
 	DEPENDENCIES+=( $(sbatch -J $PROJECT --parsable \
 		-e ${STD_ERR_OUT_DIR}/%A_summarise_metrics_%x.err -o ${STD_ERR_OUT_DIR}/%A_summarise_metrics_%x.out \
@@ -584,8 +597,8 @@ if [ $STEP -eq 3 ]; then
 	echo "dependencies are ${DEPENDENCIES[@]}"
 
 #	sbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) -J $PROJECT \
-#                    -e ${STD_ERR_OUT_DIR}/%A_sentieon_only_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_sentieon_only_submit_all_%x.out \
-#                    ${PIPELINE_DIR}/sentieon_only_submit_all.sh --step3 ${OPTIONS[@]}
+#                    -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
+#                    ${PIPELINE_DIR}/submit_all.sh --step3 ${OPTIONS[@]}
 fi
 
 
@@ -722,12 +735,12 @@ fi
 #	TEMP_ARRAY_START=$(($TEMP_ARRAY_START + $TEMP_ARRAY_INCREMENT))
 	     
 #	    echo -e "\nsbatch --dependency=afterany:$( IFS=$':'; echo "$DEPENDENCIES" ) -J $PROJECT \
-#		-e ${STD_ERR_OUT_DIR}/%A_sentieon_only_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_sentieon_only_submit_all_%x.out \
-#		${PIPELINE_DIR}/sentieon_only_submit_all.sh --step3 ${OPTIONS[@]}\n" >> $PIPELINE_STATUS
+#		-e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
+#		${PIPELINE_DIR}/submit_all.sh --step3 ${OPTIONS[@]}\n" >> $PIPELINE_STATUS
 
 #	    sbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) -J $PROJECT \
-#		-e ${STD_ERR_OUT_DIR}/%A_sentieon_only_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_sentieon_only_submit_all_%x.out \
-#		${PIPELINE_DIR}/sentieon_only_submit_all.sh --step3 ${OPTIONS[@]}
+#		-e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
+#		${PIPELINE_DIR}/submit_all.sh --step3 ${OPTIONS[@]}
 #fi
 
 
@@ -759,8 +772,8 @@ if [ $STEP -eq 3 ]; then
         TEMP_ARRAY_START=$(($TEMP_ARRAY_START + $TEMP_ARRAY_INCREMENT))
 
             echo -e "\nsbatch --dependency=afterany:$( IFS=$':'; echo "$DEPENDENCIES" ) -J $PROJECT \
-                -e ${STD_ERR_OUT_DIR}/%A_sentieon_only_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_sentieon_only_submit_all_%x.out \
-                ${PIPELINE_DIR}/sentieon_only_submit_all.sh --step4 ${OPTIONS[@]}\n" >> $PIPELINE_STATUS
+                -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
+                ${PIPELINE_DIR}/submit_all.sh --step4 ${OPTIONS[@]}\n" >> $PIPELINE_STATUS
 
 
     if [ -n $NORMAL_SAMPLE_NAME ]; then
@@ -789,12 +802,12 @@ if [ $STEP -eq 3 ]; then
 	TEMP_ARRAY_START=$(($TEMP_ARRAY_START + $TEMP_ARRAY_INCREMENT))
 
 	    echo -e "\nsbatch --dependency=afterany:$( IFS=$':'; echo "$DEPENDENCIES" ) -J $PROJECT \
-		-e ${STD_ERR_OUT_DIR}/%A_sentieon_only_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_sentieon_only_submit_all_%x.out \
-		${PIPELINE_DIR}/sentieon_only_submit_all.sh --step4 ${OPTIONS[@]}\n" >> $PIPELINE_STATUS
+		-e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
+		${PIPELINE_DIR}/submit_all.sh --step4 ${OPTIONS[@]}\n" >> $PIPELINE_STATUS
     fi
     sbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) -J $PROJECT \
-	-e ${STD_ERR_OUT_DIR}/%A_sentieon_only_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_sentieon_only_submit_all_%x.out \
-	${PIPELINE_DIR}/sentieon_only_submit_all.sh --step4 ${OPTIONS[@]}
+	-e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
+	${PIPELINE_DIR}/submit_all.sh --step4 ${OPTIONS[@]}
 fi
 
 ######TODO########
@@ -825,8 +838,8 @@ if [ $STEP -eq 4 ]; then
 	fi
 
 	    sbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) -J $PROJECT \
-		-e ${STD_ERR_OUT_DIR}/%A_sentieon_only_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_sentieon_only_submit_all_%x.out \
-		${PIPELINE_DIR}/sentieon_only_submit_all.sh --step5 ${OPTIONS[@]}
+		-e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
+		${PIPELINE_DIR}/submit_all.sh --step5 ${OPTIONS[@]}
 fi
 
 ####TODO#####
@@ -836,7 +849,7 @@ fi
 if [ $STEP -eq 5 ]; then
 	echo "### Annotating Files ### - Start: $(date)" >> $PIPELINE_STATUS
 	TEMP_ARRAY_INCREMENT=1000
-	SAMPLE_ARRAY=( $(find ${RESULTS_DIR} -maxdepth 1 -name "${SAMPLE_PREFIX}*merged.vcf.gz" ! -name "*multianno*" -exec basename {} \;) )
+	SAMPLE_ARRAY=( $(find ${RESULTS_DIR} -maxdepth 1 -name "*merged.vcf.gz" ! -name "*multianno*" -exec basename {} \;) )
 	JOB_COUNT=${#SAMPLE_ARRAY[@]}
 	TEMP_ARRAY_START=1
 	TEMP_SAMPLE_ARRAY=( ${SAMPLE_ARRAY[@]:$(($TEMP_ARRAY_START - 1)):$TEMP_ARRAY_INCREMENT} )
@@ -853,8 +866,8 @@ if [ $STEP -eq 5 ]; then
 		$TEMP_SAMPLES_STRING $TRANCHE $PIPELINE_DIR $ANNOVAR_GENOME_VERSION $ANNOVAR_DIR $TOOLS_DIR $RESULTS_DIR $STD_ERR_OUT_DIR $REFERENCE_DIR $TARGETED $REF_FASTA $NORMAL_SAMPLE_NAME) )
 
 	sbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) -J $PROJECT \
-                -e ${STD_ERR_OUT_DIR}/%A_sentieon_only_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_sentieon_only_submit_all_%x.out \
-                ${PIPELINE_DIR}/sentieon_only_submit_all.sh --step6 ${OPTIONS[@]}
+                -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
+                ${PIPELINE_DIR}/submit_all.sh --step6 ${OPTIONS[@]}
 
 
 fi
@@ -880,13 +893,13 @@ if [ $STEP -eq 6 ]; then
         DEPENDENCIES+=( $(sbatch --array=1-${TEMP_JOB_COUNT} --parsable -e $STD_ERR_OUT_DIR/%A_manta_%x.err -o $STD_ERR_OUT_DIR/%A_manta_%x.out ${PIPELINE_DIR}/6_manta_sv.sh \
                 $TEMP_SAMPLES_STRING $REF_FASTA $RESULTS_DIR $FINAL_DIR) )
 	sbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) -J $PROJECT \
-			-e ${STD_ERR_OUT_DIR}/%A_sentieon_only_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_sentieon_only_submit_all_%x.out \
-			${PIPELINE_DIR}/sentieon_only_submit_all.sh --step7 ${OPTIONS[@]}
+			-e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
+			${PIPELINE_DIR}/submit_all.sh --step7 ${OPTIONS[@]}
 
 fi
 ###Todo - make this jsut run scan2 for each sample individually, it's too annoying to set scan2 up to accept multiple bams at once and i dont think it will be any faster
 
 
 
-echo "### sentieon_only_submit_all cycle done ### Finished: $(date)" >> $PIPELINE_STATUS
+echo "### submit_all cycle done ### Finished: $(date)" >> $PIPELINE_STATUS
 exit

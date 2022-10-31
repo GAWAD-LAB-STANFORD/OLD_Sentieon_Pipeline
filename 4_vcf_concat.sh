@@ -20,9 +20,7 @@ VCF_LIST=( $(find ${RESULTS_DIR} -maxdepth 1 -name "${SAMPLE_PREFIX}*variant.vcf
 #GVCF_LIST=( $(find ${VCF_DIR} -maxdepth 1 -name "${SAMPLE_PREFIX}*_variant.vcf.gz") )
 
 #Currently major bugs i think from merging vcfs, transition to using gather vcf instead
-ml purge
-ml biology bcftools
-ml biology samtools
+ml biology bcftools/1.8 samtools/1.8
 
 for vcf in ${VCF_LIST[@]}; do
 	bcftools index $vcf

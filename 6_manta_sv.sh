@@ -14,18 +14,10 @@ REF_FASTA=$2
 RESULTS_DIR=$3
 FINAL_DIR=$4
 
-#ml biology
-#ml samtools
-#ml R/3.4.0
-#ml system
-#ml java
-#ml xz
-
-
 ml purge
 ml system xz/5.2.3
-ml curl/7.81.0
-ml php/7.3.0 ghostscript/9.53.2 gsl/2.3 R/4.0.2 biology bedtools/2.27.1 samtools/1.8 htslib/1.8
+ml curl/7.54.0
+ml php/7.3.0 gsl/2.3 R/4.0.2 biology bedtools/2.27.1 samtools/1.8 htslib/1.8
 ml java/1.8.0_131
 export R_LIBS="/home/groups/cgawad/R_LIBS"
 
@@ -67,17 +59,45 @@ else
 
 fi
 
-gs -dNOPAUSE -sDEVICE=pdfwrite -sOUTPUTFILE=Combined_Metric_Plots1.pdf -dBATCH *.pdf
-gs -dNOPAUSE -sDEVICE=pdfwrite -sOUTPUTFILE=Combined_Metric_Plots2.pdf -dBATCH ./*_Multiple_Metric_*/*.pdf
-gs -dNOPAUSE -sDEVICE=pdfwrite -sOUTPUTFILE=01_Combined_Metric_Plots.pdf -dBATCH Combined_Metric_Plots*.pdf
+ml purge
+ml system gsl/2.3 poppler/0.47.0
+ml devel php R/4.0.2 biology bedtools/2.30.0 samtools/1.6 gatk/4.1.4.1 bedtools/2.27.1 samtools/1.8 vcftools/0.1.15
+ml java/1.8.0_131 perl/5.26.0 python/3.6.1
 
-gs -dNOPAUSE -sDEVICE=pdfwrite -sOUTPUTFILE=01_Combined_CNV_Plots.pdf -dBATCH ./*Ginkgo*/*CN.pdf
-#cp 01_Combined_CNV_Plots.pdf ..
+mkdir SigProfiler_Germline_PDFs
+
+find *_SigProfiler_Results -name '*pdf' -exec mv -t `pwd`/SigProfiler_Germline_PDFs {} +
+pdfunite ./SigProfiler_Germline_PDFs/*.pdf ./SigProfiler_Germline_PDFs/01_Combined_Germline_Sigprofiler.pdf
+
+find ./ -maxdepth 1 \( -name "*.pdf" ! -name "01_Com*" \) -exec mv {} `pwd`/*Multiple_Metric_Files \;
+pdfunite `pwd`/*Multiple_Metric_Files/*.pdf `pwd`/01_Combined_Metric_Plots.pdf
+
+mv ./SigProfiler_Germline_PDFs/01_Combined_Germline_Sigprofiler.pdf `pwd`
+
+#calculate and combine persent of regions covered
+#cd $RESULTS_DIR
+zcat `pwd`/Mosdepth_Results/*micro*thresholds.bed.gz | head -n1 | cut -f5- | sed "s/^/Sample\tRegion\t/g" > `pwd`/Mosdepth_Results/mos_header
+cd Mosdepth_Results
+ls *thresholds | parallel 'cat {} | sed "s/^/{}\t/g" | sed "s/.thresholds//g" | sed "s/\./\t/" ' > 01.Combined_Mosdepth_Region_Percent_pre.tsv
+cat mos_header 01.Combined_Mosdepth_Region_Percent_pre.tsv > 01.Combined_Mosdepth_Region_Percent.tsv
+mv 01.Combined_Mosdepth_Region_Percent.tsv ..
+
+#cd $RESULTS_DIR
+
+# calculate variant class count for germline, somatic, and somatic clonal
+cut -f4,5,115,119 *extract_snp.hg38_multianno.final.tsv | grep -E '0/1|1\|1|1/1|0\|1' | cut -f1-3 | sort | uniq -c | sort -k4,4 -k1,1nr | grep -v "*" > 01.germline.merged.variant_class_count.tsv
+grep PASS *svc_merged_extract_snp.hg38_multianno.tsv | cut -f4,5,124,140 | grep -E '0/1|1\|1|1/1|0\|1' | cut -f1-3 | sort | uniq -c | sort -k4,4 -k1,1nr | grep -v "*" > 01.somatic.merged.variant_class_count.tsv
+cut -f4,5,115,119 01_final_clonal_somatic_calls.tsv | grep -E '0/1|1\|1|1/1|0\|1' | cut -f1-3 | sort | uniq -c | sort -k4,4 -k1,1nr | grep -v "*" > 01.somatic.clonal.merged.variant_class_count.tsv
+
+rm -rf $RESULTS_DIR/tmp*
+echo "results directory is ${RESULTS_DIR}"
+echo "final directory is ${FINAL_DIR}"
+
 rm -rf *output
 mkdir -p $FINAL_DIR
 rsync -a * $FINAL_DIR
-`pwd`
-rm -rf `pwd`
+echo "current directory is `pwd`"
+#rm -rf `pwd`
 
 #rsync -a $RESULTS_DIR $FINAL_DIR/
 

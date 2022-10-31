@@ -1,10 +1,11 @@
-ls#!/bin/bash
+#!/bin/bash
 #
 #SBATCH --job-name=Scan2
-#SBATCH --time=7-00:00:00
+#SBATCH --time=4-23:00:00
 #SBATCH --partition=cgawad
-#SBATCH --mem=115G
-#SBATCH --cpus-per-task=8
+#SBATCH --cpus-per-task=2
+#SBATCH --nodes=1
+#SBATCH --mem=31G
 
 START_TIME=$(date +%s)
 TOOLS_DIR="/oak/stanford/groups/cgawad/Sequencing_Analysis_Tools/"
@@ -52,27 +53,25 @@ TOOLS_DIR="/oak/stanford/groups/cgawad/Sequencing_Analysis_Tools/"
 #IN THEM, THIS IS ASSOCIATED WITH SOME PROBLEM WITH THE CONDA ENVIRONMENTS THAT I AM NOT SURE ABOUT, THIS WORKAROUND SHOULD FIX ERRORS AND THE SCRIPTS
 #IN update_scan2 CONDA ENVIRONMENT ALREADY HAVE THIS LINE ADDED IN
 
-
+##MAY NEED TO DO IF STATEMENT WHERE IF ITS EXOME JUST DONT INPUT REGIONS FOR CALL_MUTATIONS/MAKE_PANEL, NOT ENTIRELY SURE THE REGIONS DO ANYTHING IF ITS NOT CALLING MUTATIONS, CUZ IT SEEMS LIKE IT ACTUALLY MAKES THINGS SLOWER/HANG WHEN CALCULATING HOW TO SPLIT UP THE JOBS BY REGION
 
 
 #Default CROSS_SAMPLE_BAM folder
 CROSS_SAMPLE_BAM="/oak/stanford/groups/cgawad/Wet_Lab_Tech_Development/IG11_Methyl_Genome_Seq/211002_Methyl_WGS_Patent/Partial_Pipeline/Kindred"
-
 GENOME_VERSION="hg38"
 REFERENCE_DIR="/oak/stanford/groups/cgawad/Reference_Files/GATK_Resource_Bundle_hg38"
 REF_FASTA="${REFERENCE_DIR}/Homo_sapiens_assembly38.fasta"
 DBSNP_VCF="${REFERENCE_DIR}/Homo_sapiens_assembly38.dbsnp138.vcf"
 SHAPEIT_DIR="${REFERENCE_DIR}"
 #REGIONS_BED="${REFERENCE_DIR}/Homo_sapiens_assembly38_100_windows.txt"
-REGIONS_BED="${REFERENCE_DIR}/Homo_sapiens_assembly38_n22chr.bed"
+#default to autosomal chrom if no interval specified
+TARGETS_BED="${REFERENCE_DIR}/Homo_sapiens_assembly38_n22chr.bed"
 GOLD_STANDARD="/oak/stanford/groups/cgawad/Reference_Files/T1200_hg38_BAMs/T1200-1.bam"
 #NORMAL_BAM_PATH="/oak/stanford/groups/cgawad/Nonmalignant_Tissue/Seizure_EEG_Probes/220628_EEG_Probe_Deep_Exome/2022-06-30_EEG_project_Results/ANEU01_Bulk_WB_WES_Capt09_S26.realigned_deduped_sorted.bam"
 SC_BAM="/oak/stanford/groups/cgawad/Nonmalignant_Tissue/Seizure_EEG_Probes/220628_EEG_Probe_Deep_Exome/2022-06-30_EEG_project_Results/ANEU01_Bulk_EndovascularControl_WES_Capt09_S24.realigned_deduped_sorted.bam"
 PANEL_OF_NORMAL="${REFERENCE_DIR}/1000g_pon.hg38.vcf.gz"
 
-#don't use cross-dir and cross-sample-panel at the same time
-CROSS_SAMPLE_PANEL=$RESULTS_DIR/$SCAN2_RESULTS/panel/panel.tab.gz
-
+TARGETED=0
 STEP=0
 while [ "$1" != "" ]; do
     case $1 in
@@ -87,23 +86,11 @@ while [ "$1" != "" ]; do
                             ;;
         --script_dir )      shift
                             SCRIPT_DIR=$1
-                            ;;       
-        --sample_prefix )   shift
-			    SAMPLE_PREFIX=$1
-	 	  	    ;;
+                            ;;
 	--normal_path )     shift
 			    NORMAL_BAM_PATH=$1
 			    ;;
-	--vcf_path )	    shift
-			    VCF_PATH=$1
-			    ;;
-        --std_err_out )     shift
-                            STD_ERR_OUT_DIR=$1
-                            ;;
-	--final_dir )	    shift
-			    FINAL_DIR=$1
-			    ;;
-	--sample_string )   shift
+   	--sample_string )   shift
 			    SAMPLE_STRING=$1
 			    ;;
 	--normal_name )     shift
@@ -112,12 +99,32 @@ while [ "$1" != "" ]; do
 	--cross_dir )	    shift
 			    CROSS_SAMPLE_DIR=$1
 		  	    ;;
-	--cross-sample-panel) shift
-			    CROSS_SAMPLE_PANEL=$1
+	--std_err_out )     shift
+			    STD_ERR_OUT_DIR=$1
+			    ;;
+#	--pipeline_dir )    shift
+#			    PIPELINE_DIR=$1
+#			    ;;
+	--final_dir )       shift
+			    FINAL_DIR=$1
+			    ;;
+	--targeted ) 	    shift
+			    TARGETED=$1
+			    ;;
+	--targets_bed )     shift
+			    TARGETS_BED=$1
+			    ;;
+	--interval_list )   shift
+			    INTERVAL_LIST=$1
+			    ;;
+	--annovar_dir )     shift
+			    ANNOVAR_DIR=$1
+			    ;;
+	--step0 )           STEP=0
 			    ;;
 	--step1 )	    STEP=1
 			    ;;
-	--step2 ) 	    STEP=2	
+	--step2 ) 	    STEP=2
 			    ;;
 	--step3 )	    STEP=3
 			    ;;
@@ -126,52 +133,73 @@ while [ "$1" != "" ]; do
     esac
     shift
 done
-OPTIONS+=( "--project $PROJECT" )
-OPTIONS+=( "--results_dir $RESULTS_DIR" )
-OPTIONS+=( "--genome_ver $GENOME_VERSION" )
-OPTIONS+=( "--script_dir $SCRIPT_DIR" )
-if [ -n $SAMPLE_PREFIX ]; then
-    OPTIONS+=( "--sample_prefix $SAMPLE_PREFIX" )
+
+#OPTIONS=()
+#OPTIONS+=( "--project=$PROJECT" )
+#OPTIONS+=( "--results_dir=$RESULTS_DIR" )
+#OPTIONS+=( "--genome_ver=$GENOME_VERSION" )
+#OPTIONS+=( "--script_dir=$SCRIPT_DIR" )
+#OPTIONS+=( "--normal_path=$NORMAL_BAM_PATH" )
+#OPTIONS+=( "--std_err_out=$STD_ERR_OUT" )
+#OPTIONS+=( "--final_dir=$FINAL_DIR" )
+#OPTIONS+=( "--sample_string=$SAMPLE_STRING" )
+#OPTIONS+=( "--normal_name=$NORMAL_SAMPLE_NAME" )
+#OPTIONS+=( "--cross_dir=$CROSS_SAMPLE_DIR" )
+#if [ -n $SAMPLE_PREFIX ]; then
+#    OPTIONS+=( "--sample_prefix=$SAMPLE_PREFIX" )
+#fi
+#echo OPTIONS ARE ${OPTIONS[*]}
+
+OPTIONS="--project $PROJECT"
+OPTIONS="${OPTIONS} --results_dir ${RESULTS_DIR}"
+OPTIONS="${OPTIONS} --final_dir ${FINAL_DIR}"
+OPTIONS="${OPTIONS} --genome_ver $GENOME_VERSION"
+OPTIONS="${OPTIONS} --script_dir $SCRIPT_DIR"
+OPTIONS="${OPTIONS} --normal_path $NORMAL_BAM_PATH"
+OPTIONS="${OPTIONS} --std_err_out $STD_ERR_OUT_DIR"
+OPTIONS="${OPTIONS} --sample_string $SAMPLE_STRING"
+OPTIONS="${OPTIONS} --normal_name $NORMAL_SAMPLE_NAME"
+OPTIONS="${OPTIONS} --cross_dir $CROSS_SAMPLE_DIR"
+OPTIONS="${OPTIONS} --targeted $TARGETED"
+OPTIONS="${OPTIONS} --targets_bed $TARGETS_BED"
+OPTIONS="${OPTIONS} --interval_list $INTERVAL_LIST"
+#OPTIONS="${OPTIONS} --pipeline_dir $PIPELINE_DIR"
+OPTIONS="${OPTIONS} --annovar_dir $ANNOVAR_DIR"
+
+PIPELINE_DIR="/oak/stanford/groups/cgawad/Scripts/Sentieon_Pipeline"
+
+if [ $TARGETED -eq 0 ];then
+	INTERVAL_LIST=$TARGETS_BED
 fi
-OPTIONS+=( "--normal_path $NORMAL_BAM_PATH" )
-OPTIONS+=( "--vcf_path $VCF_PATH" )
-OPTIONS+=( "--std_err_out $STD_ERR_OUT" )
-OPTIONS+=( "--final_dir $FINAL_DIR" )
-OPTIONS+=( "--sample_string $SAMPLE_STRING" )
-OPTIONS+=( "--normal_name $NORMAL_SAMPLE_NAME" )
-OPTIONS+=( "--cross_dir $CROSS_SAMPLE_DIR" )
-OPTIONS+=( "--cross_dir $CROSS_SAMPLE_PANEL" )
 
 SAMPLE_ARRAY=( $(echo ${SAMPLE_STRING} | sed 's/:/ /g') ) 
 SAMPLE=${SAMPLE_ARRAY[$(( $SLURM_ARRAY_TASK_ID - 1 ))]}
 SAMPLE_NAME=${SAMPLE%.realigned_deduped_sorted.bam}
 
 SCAN2_STATUS=${STD_ERR_OUT_DIR}/${PROJECT}_SCAN2_status.txt
+
+CROSS_SAMPLE_PANEL=$RESULTS_DIR/$SCAN2_RESULTS/panel/panel.tab.gz
 GATK_VCF=$RESULTS_DIR/$SCAN2_RESULTS/gatk/hc_raw.mmq60.vcf
 
-ml biology bwa samtools java
-module load biology sentieon/202112.01
+ml purge
+ml system gsl/2.3 curl/7.54.0 devel java/1.8.0_131 perl/5.26.0
+ml math R/4.0.2 biology gatk/4.1.4.1 bedtools/2.27.1 samtools/1.8 bwa/0.7.17 sentieon/202112.01
 export SENTIEON_INSTALL_DIR=/share/software/user/restricted/sentieon/202112.01/ #your Sentieon package location
 export SENTIEON_LICENSE=license4.stanford.edu:5443 #your license file location
 
-ml gsl/2.3
-ml R/4.0.2 java perl biology gatk bedtools samtools
 export R_LIBS="/home/groups/cgawad/R_libs"
-
-ml biology gatk
 
 echo "normal_sample is ${NORMAL_SAMPLE_NAME}"
 echo "resutls_dir is ${RESULTS_DIR}"
 echo "cross_dir is ${CROSS_SAMPLE_DIR}"
 
 echo "ref fasta is ${REF_FASTA}"
-echo "vcf_path is ${VCF_PATH}"
 echo "sampe is ${SAMPLE}"
 
-
+echo "bed file is $TARGETS_BED"
+echo "Interval list is $INTERVAL_LIST"
 
 cd $RESULTS_DIR
-
 
 #
 #if [ $GENOME_VERSION = "b37" ]; then
@@ -184,14 +212,11 @@ cd $RESULTS_DIR
 #    OPTIONS+=( "--b37" )
 #fi
 
-
-
 source /home/groups/cgawad/miniconda3/etc/profile.d/conda.sh
 
 conda deactivate
 
 conda activate update_scan2
-
 
 SCAN2_RESULTS="Scan2_Results_${PROJECT}"
 
@@ -209,7 +234,7 @@ NORMAL_BAM_PATH="${RESULTS_DIR}/${NORMAL_SAMPLE_NAME}.realigned_deduped_sorted.b
 
 echo "normal sample is ${NORMAL_BAM_PATH}"
 
-SC_BAMS=$(find $RESULTS_DIR -maxdepth 1 -name "*.realigned_deduped_sorted.bam" ! -name "${NORMAL_BAM_PATH}")
+SC_BAMS=$(find $RESULTS_DIR -maxdepth 1 -name "${SAMPLE_PREFIX}*.realigned_deduped_sorted.bam" ! -name "${NORMAL_BAM_PATH}")
 
 echo "sc-bams is ${SC_BAMS}"
 
@@ -244,29 +269,40 @@ BAM_ARGS=$(echo ${SCAN2_ARGS} | sed 's/--sc-bam/-i/g')
 echo "bam_args is ${BAM_ARGS}"
 BAM_ARGS=${BAM_ARGS}
 
-PIPELINE_DIR=/oak/stanford/groups/cgawad/Scripts/Sentieon_Pipeline_Under_Constr
-#
-#uncomment this if step0 breaks
-#if [ ! "$(ls -A "${SCAN2_RESULTS}")" ]; then
-#     
-#    echo "Folder does not exist. Will create folder and configure for Scan2 running"
-#    cd $RESULTS_DIR
-#
-#    rm -R $SCAN2_RESULTS 
-#
-#    scan2 -d "${SCAN2_RESULTS}" init
-#
-#    sbatch --wait -e ${STD_ERR_OUT_DIR}/%A_sentieon_scan2_%x.err -o ${STD_ERR_OUT_DIR}/%A_sentieon_scan2_%x.out $PIPELINE_DIR/scan2_sentieon.sh --results-dir $RESULTS_DIR --sample-prefix $SAMPLE_PREFIX --normal-path $NORMAL_BAM_PATH --ref $REF_FASTA --dbsnp $DBSNP_VCF --scan2-results $SCAN2_RESULTS --regions-bed $REGIONS_BED --cross_dir $CROSS_SAMPLE_DIR --bam_args echo ${BAM_ARGS}
-#
-#
-#fi
+
+BAM_NAMES=$(find $RESULTS_DIR -maxdepth 1 -name "${SAMPLE_PREFIX}*.realigned_deduped_sorted.bam" ! -name "${NORMAL_SAMPLE_NAME}*" -exec basename {} \;)
+
+
 echo "### Running Scan2 SAMPLE: $PROJECT  ### - START: $(date)" >> $SCAN2_STATUS
 
 
 echo "### Running Sentieon SAMPLE: $PROJECT  ### - START: $(date)" >> $SCAN2_STATUS
+#bash is being bash and idk why doing sentieon call as a seperate step doesn't work, may reimplement in the future
+#
+#if [ $STEP -eq 0 ]; then
+#
+#    if [ ! "$(ls -A "${SCAN2_RESULTS}")" ]; then	     
+#	    echo "Folder does not exist. Will create folder and configure for Scan2 running"
+#	    cd $RESULTS_DIR
+#
+#	    rm -R $SCAN2_RESULTS 
+#
+#	    scan2 -d "${SCAN2_RESULTS}" init
+#    fi
+#    DEPENDENCIES=( $(sbatch -e ${STD_ERR_OUT_DIR}/%A_sentieon_scan2_%x.err -o ${STD_ERR_OUT_DIR}/%A_sentieon_scan2_%x.out $PIPELINE_DIR/1_cell_scan2_sentieon.sh --results-dir $RESULTS_DIR --sample-prefix $SAMPLE_PREFIX --normal-path $NORMAL_BAM_PATH --ref $REF_FASTA --dbsnp $DBSNP_VCF --scan2-results $SCAN2_RESULTS --regions-bed $REGIONS_BED --cross_dir $CROSS_SAMPLE_DIR --bam_args echo ${BAM_ARGS}) )
+#
+#	echo dependencies are ${DEPENDENCIES[-1]}
+#	DEPENDENCIES="${DEPENDENCIES[-1]}"
+#	echo dependencies are ${DEPENDENCIES}
+#	echo "options about to be passed in to step1 is ${OPTIONS[@]}"
+#
+#	sbatch --partition=cgawad -e $STD_ERR_OUT_DIR/%A_step_1_%x.err -o $STD_ERR_OUT_DIR/%A_step_1_%x.out --time=5-00:00:00 --dependency=afterany:$( echo "${DEPENDENCIES}" ) --wrap "sh $PIPELINE_DIR/2_scan2.sh --step1 ${OPTIONS}"
+#
+#
+#fi
 
 if [ $STEP -eq 0 ]; then
-        if [ ! "$(ls -A "${SCAN2_RESULTS}")" ]; then
+	if [ ! "$(ls -A "${SCAN2_RESULTS}")" ]; then
                 ml biology bwa samtools java
                 module load biology sentieon/202112.01
                 export SENTIEON_INSTALL_DIR=/share/software/user/restricted/sentieon/202112.01/ #your Sentieon package location
@@ -277,34 +313,37 @@ if [ $STEP -eq 0 ]; then
                 ml system jemalloc/5.3.0
                 export LD_PRELOAD=/share/software/user/open/jemalloc/5.3.0/lib/libjemalloc.so
                 MALLOC_CONF=metadata_thp:auto,background_thread:true,dirty_decay_ms:30000,muzzy_decay_ms:30000
-                    echo "Folder does not exist. Will create folder and configure for Scan2 running"
-                    cd $RESULTS_DIR
+                echo "Folder does not exist. Will create folder and configure for Scan2 running"
+                cd $RESULTS_DIR
 
-                    rm -R $SCAN2_RESULTS
+                rm -R $SCAN2_RESULTS
 
-                    scan2 -d "${SCAN2_RESULTS}" init
+                scan2 -d "${SCAN2_RESULTS}" init
 
                # DEPENDENCIES+=sbatch -e ${STD_ERR_OUT_DIR}/%A_sentieon_scan2_%x.err -o ${STD_ERR_OUT_DIR}/%A_sentieon_scan2_%x.out $PIPELINE_DIR/1_cell_scan2_sentieon_mmq1.sh --results-dir $RESULTS_DIR --sample-prefix $SAMPLE_PREFIX --normal-path $NORMAL_BAM_PATH --ref $REF_FASTA --dbsnp $DBSNP_VCF --scan2-results $SCAN2_RESULTS --regions-bed $REGIONS_BED --cross_dir $CROSS_SAMPLE_DIR --bam_args echo ${BAM_ARGS}
 
-		 DEPENDENCIES+=$( (sbatch -e ${STD_ERR_OUT_DIR}/%A_mmq1_sentieon_scan2_%x.err -o ${STD_ERR_OUT_DIR}/%A_sentieon_scan2_%x.out $PIPELINE_DIR/mmq1_scan2_sentieon.sh --results-dir $RESULTS_DIR --sample-prefix $SAMPLE_PREFIX --normal-path $NORMAL_BAM_PATH --ref $REF_FASTA --dbsnp $DBSNP_VCF --scan2-results $SCAN2_RESULTS --regions-bed $REGIONS_BED --cross_dir $CROSS_SAMPLE_DIR --bam_args echo ${BAM_ARGS}) )
+                 DEPENDENCIES+=( $(sbatch --parsable -e ${STD_ERR_OUT_DIR}/%A_mmq1_sentieon_scan2_%x.err -o ${STD_ERR_OUT_DIR}/%A_sentieon_scan2_%x.out $PIPELINE_DIR/mmq1_scan2_sentieon.sh --results-dir $RESULTS_DIR --sample-prefix $SAMPLE_PREFIX --normal-path $NORMAL_BAM_PATH --ref $REF_FASTA --dbsnp $DBSNP_VCF --scan2-results $SCAN2_RESULTS --regions-bed $INTERVAL_LIST --cross_dir $CROSS_SAMPLE_DIR --bam_args echo ${BAM_ARGS}) )
 
-		DEPENDENCIES+=$( (sbatch -e ${STD_ERR_OUT_DIR}/%A_mmq60_sentieon_scan2_%x.err -o ${STD_ERR_OUT_DIR}/%A_sentieon_scan2_%x.out $PIPELINE_DIR/mmq60_scan2_sentieon.sh --results-dir $RESULTS_DIR --sample-prefix $SAMPLE_PREFIX --normal-path $NORMAL_BAM_PATH --ref $REF_FASTA --dbsnp $DBSNP_VCF --scan2-results $SCAN2_RESULTS --regions-bed $REGIONS_BED --cross_dir $CROSS_SAMPLE_DIR --bam_args echo ${BAM_ARGS}) )
-
+                DEPENDENCIES+=( $(sbatch --parsable -e ${STD_ERR_OUT_DIR}/%A_mmq60_sentieon_scan2_%x.err -o ${STD_ERR_OUT_DIR}/%A_sentieon_scan2_%x.out $PIPELINE_DIR/mmq60_scan2_sentieon.sh --results-dir $RESULTS_DIR --sample-prefix $SAMPLE_PREFIX --normal-path $NORMAL_BAM_PATH --ref $REF_FASTA --dbsnp $DBSNP_VCF --scan2-results $SCAN2_RESULTS --regions-bed $INTERVAL_LIST --cross_dir $CROSS_SAMPLE_DIR --bam_args echo ${BAM_ARGS}) )
+		echo DEPENDENCIES are $( IFS=$':'; echo "${DEPENDENCIES[*]}" )
+		echo DEPENDENCIES ALSO ARE: "${DEPENDENCIES[*]}" 
         fi
 
-        sbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) --partition=cgawad -e $STD_ERR_OUT_DIR/%A_make_panel_%x.err -o $STD_ERR_OUT_DIR/%A_make_panel_%x.out --time=5-00:00:00 --wrap "sh $PIPELINE_DIR/1_cell_scan2_submit.sh --step1 ${OPTIONS}"
+	if [ ! -z $DEPENDENCIES ]; then
+        	sbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) --partition=cgawad -e $STD_ERR_OUT_DIR/%A_scan2_step1_%x.err -o $STD_ERR_OUT_DIR/%A_scan2_step1_%x.out --time=5-00:00:00 --wrap "sh $PIPELINE_DIR/2_scan2.sh --step1 ${OPTIONS}"
+	else
+		sbatch --partition=cgawad -e $STD_ERR_OUT_DIR/%A_scan2_step1_%x.err -o $STD_ERR_OUT_DIR/%A_scan2_step1_%x.out --time=5-00:00:00 --wrap "sh $PIPELINE_DIR/2_scan2.sh --step1 ${OPTIONS}"
+
+	fi
 
 fi
 
 
-
 if [ $STEP -eq 1 ]; then
+
 	#Pretty sure need to make panel first as they do in demo
 
 	#making the metadata.csv
-
-	#save the vcf files incase something bad happens
-	rsync -a $SCAN2_RESULTS $FINAL_DIR/
 
 	BAM_NAMES=$(find $RESULTS_DIR -maxdepth 1 -name "${SAMPLE_PREFIX}*.realigned_deduped_sorted.bam" ! -name "${NORMAL_SAMPLE_NAME}*" -exec basename {} \;)
 
@@ -366,7 +405,6 @@ if [ $STEP -eq 1 ]; then
 		--genome 'hg38' \
 		--dbsnp $DBSNP_VCF \
 		--bulk-bam $NORMAL_BAM_PATH \
-		--regions-file $REGIONS_BED \
 		--eagle-refpanel "/oak/stanford/groups/cgawad/Reference_Files/GATK_Resource_Bundle_hg38/eagle_1000g_panel" \
 		--eagle-genmap "/oak/stanford/groups/cgawad/Reference_Files/GATK_Resource_Bundle_hg38/genetic_map_hg38_withX.txt.gz" \
 		--phaser "eagle" \
@@ -375,12 +413,18 @@ if [ $STEP -eq 1 ]; then
 		$SCAN2_ARGS
 
 	scan2 validate
-
+#--regions-file $INTERVAL_LIST \
 #uncomment after testing mustig rescue
-	DEPENDENCIES+=( $(sbatch -e $STD_ERR_OUT_DIR/%A_make_panel_%x.err -o $STD_ERR_OUT_DIR/%A_make_panel_%x.out -p cgawad scan2 run --joblimit 95 --snakemake-args " --keep-going --max-status-checks-per-second 0.1" --cluster 'sbatch -p cgawad -c {threads} --mem={resources.mem}  -t 7-00:00:00 -o %logdir/slurm-%A.log') )
-	DEPENDENCIES=${DEPENDENCIES[-1]}	
+DEPENDENCIES=( $(sbatch --time=5-00:00:00 -p cgawad scan2 run --joblimit 95 --snakemake-args " --keep-going --max-status-checks-per-second 0.1" --cluster 'sbatch -p cgawad -c {threads} --mem={resources.mem}  -t 7-00:00:00 -o %logdir/slurm-%A.log') )
+	echo dependencies are ${DEPENDENCIES[-1]}
+	DEPENDENCIES="${DEPENDENCIES[-1]}"
+	echo dependencies are ${DEPENDENCIES}
+	echo "options about to be passed in to step2 is ${OPTIONS[@]}"
 
-	sbatch --partition=cgawad -e $STD_ERR_OUT_DIR/%A_scan2_step2_%x.err -o $STD_ERR_OUT_DIR/%A_scan2_step2_%x.out --time=5-00:00:00 --dependency=afterany:$( echo "${DEPENDENCIES}" ) --wrap "sh $PIPELINE_DIR/1_cell_scan2_submit.sh --step2 ${OPTIONS}"
+
+
+	sbatch --partition=cgawad -e $STD_ERR_OUT_DIR/%A_scan2_step2_%x.err -o $STD_ERR_OUT_DIR/%A_scan2_step2_%x.out --time=5-00:00:00 --dependency=afterany:$( echo "${DEPENDENCIES}" ) --wrap "sh $PIPELINE_DIR/2_scan2.sh --step2 ${OPTIONS}"
+
 fi
 
 #--eagle-refpanel "/oak/stanford/groups/cgawad/Reference_Files/GATK_Resource_Bundle_hg38/eagle_1000g_panel" \
@@ -396,6 +440,7 @@ fi
 
 #TODO: Making the cross sample panel is EXTREMELY time consuming, we should construct 1 cross sample panel for use in as many things as possible and then add option to specify cross sample panel, which will just copy the specified reference panel into the $CROSS_SAMPLE_PANEL directory below so that scan2 can use it, this option should skip makepanel altogether but still do sentieon variant calling, just with nothing inserted for the cross_sample directory
 
+CROSS_SAMPLE_PANEL=$RESULTS_DIR/$SCAN2_RESULTS/panel/panel.tab.gz
 GATK_VCF=$RESULTS_DIR/$SCAN2_RESULTS/gatk/hc_raw.mmq60.vcf
 
 
@@ -406,11 +451,12 @@ GATK_VCF=$RESULTS_DIR/$SCAN2_RESULTS/gatk/hc_raw.mmq60.vcf
 
 
 
+
 if [ $STEP -eq 2 ]; then
 
 echo "### Running call_mutations SAMPLE: $SAMPLE_NAME Time: $(date) ###" >> $SCAN2_STATUS
 
-
+    cd $SCAN2_RESULTS
 
 
     scan2 config \
@@ -424,21 +470,29 @@ echo "### Running call_mutations SAMPLE: $SAMPLE_NAME Time: $(date) ###" >> $SCA
 	--abmodel-n-cores 10 \
 	--dbsnp $DBSNP_VCF \
 	--bulk-bam $NORMAL_BAM_PATH \
-	--regions-file $REGIONS_BED \
 	--gatk-vcf $GATK_VCF \
 	--cross-sample-panel $CROSS_SAMPLE_PANEL \
 	$SCAN2_BAM_ARGS 
 
 	scan2 validate
 
+#--regions-file $INTERVAL_LIST \
 #uncomment this after testing mutrescue
-	DEPENDENCIES+=( $(sbatch $STD_ERR_OUT_DIR/%A_call_mutations_%x.err -o $STD_ERR_OUT_DIR/%A_call_mutations_%x.out -p cgawad scan2 run --joblimit 95 --snakemake-args " --keep-going --max-status-checks-per-second 0.1" --cluster 'sbatch -p cgawad -c {threads} --mem={resources.mem} -t 7-00:00:00 -o %logdir/slurm-%A.log') )
 
-
+	DEPENDENCIES=( $(sbatch --time=5-00:00:00 -p cgawad scan2 run --joblimit 95 --snakemake-args " --keep-going --max-status-checks-per-second 0.1" --cluster 'sbatch -p cgawad -c {threads} --mem={resources.mem} -t 7-00:00:00 -o %logdir/slurm-%A.log') )
+#
+#
      echo "Scan2 configured"
-	DEPEDNENCIES=${DEPENDENCIES[-1]}
-	
-	sbatch --partition=cgawad -e $STD_ERR_OUT_DIR/%A_scan2_step3_%x.err -o $STD_ERR_OUT_DIR/%A_scan2_step3_%x.out --time=5-00:00:00 --dependency=afterany:$( echo "${DEPENDENCIES}" ) --wrap "sh $PIPELINE_DIR/1_cell_scan2_submit.sh --step3 ${OPTIONS}"
+
+	echo options about to be passed in to step3 is ${OPTIONS[*]}
+
+	echo -e "sbatch --dependency=afterany:$( echo "${DEPENDENCIES}" ) -J $PROJECT \
+			 $PIPELINE_DIR/2_scan2.sh --step3 ${OPTIONS[@]}
+	fi"
+
+	DEPENDENCIES="${DEPENDENCIES[-1]}"
+
+	sbatch --partition=cgawad -e $STD_ERR_OUT_DIR/%A_scan2_step3_%x.err -o $STD_ERR_OUT_DIR/%A_scan2_step3_%x.out --time=5-00:00:00 --dependency=afterany:$( echo "${DEPENDENCIES}" ) --wrap "sh $PIPELINE_DIR/2_scan2.sh --step3 ${OPTIONS}"
 
 ### THESE THREE ARGUMENTS MAY NEED TO BE ADDED BACK AFTER TESTING ###
 #--cross-sample-panel $CROSS_SAMPLE_PANEL
@@ -452,6 +506,7 @@ echo "### Running call_mutations SAMPLE: $SAMPLE_NAME Time: $(date) ###" >> $SCA
 echo "Scan2 ran"
 echo "### Running Scan2 ### - END: $(date)" >> $SCAN2_STATUS
 #
+
 fi
 
 echo "### Analyzing Scan2 mutational rates and true positives ### - START: $(date)"
@@ -460,7 +515,7 @@ echo "### Analyzing Scan2 mutational rates and true positives ### - START: $(dat
 
 #until [ -f $checkpoint ]; do
 #	checkpoint="$RESULTS_DIR/$SCAN2_RESULTS/call_mutations/*.realigned_deduped_sorted.bam/scan2_object.rda"
-#	read -t 5 
+#	read -t 5
 #done
 #echo "callmutations finished"
 
@@ -482,7 +537,7 @@ if [ $STEP -eq 3 ];then
 
 	echo $SCAN2_RESCUE_ARGS
 
-
+	cd $SCAN2_RESULTS
 	scan2 config \
 		--verbose \
 		--analysis rescue \
@@ -491,13 +546,19 @@ if [ $STEP -eq 3 ];then
 
 	scan2 validate
 
-	DEPENDENCIES+=( $(sbatch $STD_ERR_OUT_DIR/%A_mutsig_rescue_%x.err -o $STD_ERR_OUT_DIR/%A_mutsig_rescue_%x.out -p cgawad scan2 rescue --joblimit 20 --snakemake-args " --keep-going --max-status-checks-per-second 0.1" --cluster 'sbatch -p cgawad -c {threads} --mem={resources.mem}  -t 7-00:00:00 -o %logdir/slurm-%A.log') )
-	DEPENDENCIES=${DEPENDENCIES[-1]}
+	DEPENDENCIES+=( $(sbatch --time=5-00:00:00 -p cgawad scan2 rescue --joblimit 20 --snakemake-args " --keep-going --max-status-checks-per-second 0.1" --cluster 'sbatch -p cgawad -c {threads} --mem={resources.mem}  -t 7-00:00:00 -o %logdir/slurm-%A.log') )
+	DEPENDENCIES="${DEPENDENCIES[-1]}"
+	
+	echo options about to be passed in to step4 is ${OPTIONS[*]}
+	
+	echo -e "sbatch --dependency=afterany:$( echo "${DEPENDENCIES}" ) -J $PROJECT \
+			 $PIPELINE_DIR/2_scan2.sh --step4 ${OPTIONS[@]}
+	fi"
 
-	#move the scan2 results over now
-	rsync -a $SCAN2_RESULTS $FINAL_DIR/
-       	
-	sbatch --partition=cgawad -e $STD_ERR_OUT_DIR/%A_scan2_step4_%x.err -o $STD_ERR_OUT_DIR/%A_scan2_step4_%x.out --time=5-00:00:00 --dependency=afterany:$( echo "${DEPENDENCIES}" ) --wrap "sh $PIPELINE_DIR/1_cell_scan2_submit.sh --step4 ${OPTIONS}"
+
+     
+	sbatch --partition=cgawad -e $STD_ERR_OUT_DIR/%A_post_scan2_%x.err -o $STD_ERR_OUT_DIR/%A_post_scan2_%x.out --time=5-00:00:00 --dependency=afterany:$( echo "${DEPENDENCIES}" ) --wrap "sh $PIPELINE_DIR/2_scan2.sh --step4 ${OPTIONS}"
+	
 
 
 fi
@@ -505,33 +566,102 @@ fi
 if [ $STEP -eq 4 ];then
 
 	cd $RESULTS_DIR/$SCAN2_RESULTS
+	results="${RESULTS_DIR}/${SCAN2_RESULTS}/results"
+	mkdir -p $results
+	for i in ${BAM_NAMES}; do
+        #tsv_extract saves the dataframes in the R objects as TSVs
+                SAMPLE_NAME=${i%.realigned_deduped_sorted.bam}
+		SAMPLE_DIR="$RESULTS_DIR/$SCAN2_RESULTS/call_mutations/${SAMPLE_NAME}"
+                RDA="${SAMPLE_DIR}/scan2_object.rda"
+                SAMPLE_PATH="${SAMPLE_DIR}/${SAMPLE_NAME}"
+		
+		cd $SAMPLE_DIR
+		echo "Running Scan2_tsv_extract.R now"
+                Rscript ${PIPELINE_DIR}/Scan2_tsv_extract.R $RDA $SAMPLE_PATH
+		
+		#get the mutburdens from the R objects
+                TSV=${SAMPLE_PATH}_scan2.tsv
+		burden=${SAMPLE_PATH}_mutburden.tsv
+		mv $burden $results
+
+		#change header lines to correct formatting for VCF
+		sed '0,/chr/{s/chr/CHROM/}' $TSV > temp.tsv
+		mv temp.tsv $TSV
+		sed -i "s/pos/POS/" $TSV
+		sed -i "s/dbsnp/ID/" $TSV
+		sed -i "s/refnt/REF/" $TSV
+		sed -i "s/altnt/ALT/" $TSV
+		sed -i "s/mq/QUAL/" $TSV
+
+		#need to add empty columns for FORMAT, INFO and FILTER (the remaining req columns for VCFs)
+		awk 'BEGIN{ FS=OFS="\t" } {$6 = $6 FS (NR==1? "FORMAT" : "GT:AD:DP:GQ:PL") }1' $TSV > tmp && mv tmp $TSV
+
+		awk 'BEGIN{ FS=OFS="\t" } {$6 = $6 FS (NR==1? "INFO" : ";") }1' $TSV > tmp && mv tmp $TSV
+
+		awk 'BEGIN{ FS=OFS="\t" } {$6 = $6 FS (NR==1? "FILTER" : ".") }1' $TSV > tmp && mv tmp $TSV
+
+		#sed -i '1s/^/<added text> /' $TSV
+                #Sigprofiler should just work after changing column names to match so just run sig profiler now
+		srun -e ${STD_ERR_OUT_DIR}/%A_scan2_sig_profile_%x.err -o ${STD_ERR_OUT_DIR}/%A_scan2_sig_profile_%x.out \
+                        ${SCRIPT_DIR}/SigProfiler.sh --project "${PROJECT}.tranche_${TRANCHE}" \
+                        --tsv $TSV \
+                        --script_dir ${SCRIPT_DIR} --results_dir ${results} --project ${PROJECT}
+		#now try to convert to vcf
+		#first insert a hashtag in front of the column names
+		sed '0,/CHROM/{s/CHROM/#CHROM/}' $TSV > temp.tsv
+		mv temp.tsv $TSV
+		VCF="${TSV%.tsv}.vcf"
+		#get a header from the original vcf
+		grep '##' $GATK_VCF > temp
+		grep -E "" $TSV >> temp
+		mv temp $VCF	
+		#try annotating lol
+		ml java/1.8.0_131 perl/5.26.0 biology gatk/4.1.4.1 bedtools/2.30.0 samtools/1.8 vcftools/0.1.15
+		ANNOTATED_VCF="${VCF%.vcf}_annotated.vcf"
+		ANNOTATED_TXT="${ANNOTATED_VCF}.hg38_multianno.txt"
+		echo annotated txt: $ANNOTATED_TXT
+		echo vcf: $VCF
+		echo annovar_dir: $ANNOVAR_DIR
+		echo genomv ver: $GENOME_VERSION
+		perl ${ANNOVAR_DIR}/table_annovar.pl $VCF -vcfinput -operation g,f,f,f,f,f,f \
+	    		${ANNOVAR_DIR}/humandb -buildver $GENOME_VERSION \
+	    		-out $ANNOTATED_VCF -nastring . -remove -otherinfo \
+	    		-protocol refGene,avsnp150,dbnsfp35c,clinvar_20190305,cosmic91_coding,cosmic91_noncoding,gnomad211_exome		
+		
+		mv $ANOTATED_TXT $results
+
+
+
+        done
+	#should do a merge of all vcf files after finished annotating and doing sigprofiler, don't really see a problem with doing sigprofiler and annotate iteratively but also no reason can't do it at the end after merging 
+
 
 	#uncomment after testing mutsig rescue
-	for i in ${BAM_NAMES}; do
-		SAMPLE=$i
-		RDA="$RESULTS_DIR/$SCAN2_RESULTS/call_mutations/${SAMPLE%.realigned_deduped_sorted.bam}/scan2_object.rda"
-		echo ${RDA}
-		if [ ! -f $RDA ]; then
-		echo "RDA file does not exist. Exiting with code 1"
-		exit 1
-		fi
-		Rscript ${SCRIPT_DIR}/Scan2_germline_control.R $RDA somatic_${SAMPLE}.csv germline_${SAMPLE}.csv
-		echo "True positive germline and somatic variants obtained"
-		REGIONS="${SAMPLE_DIR}/callable_regions/${SAMPLE}/summary.chunk*.bulk_intersect.rda"
-		Rscript ${SCRIPT_DIR}/Scan2_get_callable_bases.R callable_${SAMPLE}.csv $REGIONS
-		echo "Callable bases obtained"
-		Rscript ${SCRIPT_DIR}/Scan2_mutburden.R somatic_${SAMPLE}.csv germline_${SAMPLE}.csv callable_${SAMPLE}.csv burden_${SAMPLE}.csv
-		echo "Mutation burden analyzed"
-		head -n 1 germline_${SAMPLE}.csv | sed "s/chr/CHROM/" | sed "s/pos/POS/" | sed "s/refnt/REF/" | sed "s/altnt/ALT/" | tr ',' '\t' > ${RESULTS_DIR}/germline_${SAMPLE}.tsv
-		tail -n +2 germline_${SAMPLE}.csv | tr ',' '\t' >> ${RESULTS_DIR}/germline_${SAMPLE}.tsv
-		echo "Germline true positives formatted for SigProfiler script"
-		head -n 1 somatic_${SAMPLE}.csv | sed "s/chr/CHROM/" | sed "s/pos/POS/" | sed "s/refnt/REF/" | sed "s/altnt/ALT/" | tr ',' '\t' > ${RESULTS_DIR}/somatic_${SAMPLE}.tsv
-		tail -n +2 somatic_${SAMPLE}.csv | tr ',' '\t' >> ${RESULTS_DIR}/somatic_${SAMPLE}.tsv
-		echo "Somatic true positives formatted for SigProfiler script"
-		# cd $RESULTS_DIR
-		# rm -r Scan2_Results_${SAMPLE}
-
-	done
+#	for i in ${BAM_NAMES}; do
+#		SAMPLE=$i
+#		RDA="$RESULTS_DIR/$SCAN2_RESULTS/call_mutations/${SAMPLE%.realigned_deduped_sorted.bam}/scan2_object.rda"
+#		echo ${RDA}
+#		if [ ! -f $RDA ]; then
+#		echo "RDA file does not exist. Exiting with code 1"
+#		exit 1
+#		fi
+#		Rscript ${SCRIPT_DIR}/Scan2_germline_control.R $RDA somatic_${SAMPLE}.csv germline_${SAMPLE}.csv
+#		echo "True positive germline and somatic variants obtained"
+#		REGIONS="${SAMPLE_DIR}/callable_regions/${SAMPLE}/summary.chunk*.bulk_intersect.rda"
+#		Rscript ${SCRIPT_DIR}/Scan2_get_callable_bases.R callable_${SAMPLE}.csv $REGIONS
+#		echo "Callable bases obtained"
+#		Rscript ${SCRIPT_DIR}/Scan2_mutburden.R somatic_${SAMPLE}.csv germline_${SAMPLE}.csv callable_${SAMPLE}.csv burden_${SAMPLE}.csv
+#		echo "Mutation burden analyzed"
+#		head -n 1 germline_${SAMPLE}.csv | sed "s/chr/CHROM/" | sed "s/pos/POS/" | sed "s/refnt/REF/" | sed "s/altnt/ALT/" | tr ',' '\t' > ${RESULTS_DIR}/germline_${SAMPLE}.tsv
+#		tail -n +2 germline_${SAMPLE}.csv | tr ',' '\t' >> ${RESULTS_DIR}/germline_${SAMPLE}.tsv
+#		echo "Germline true positives formatted for SigProfiler script"
+#		head -n 1 somatic_${SAMPLE}.csv | sed "s/chr/CHROM/" | sed "s/pos/POS/" | sed "s/refnt/REF/" | sed "s/altnt/ALT/" | tr ',' '\t' > ${RESULTS_DIR}/somatic_${SAMPLE}.tsv
+#		tail -n +2 somatic_${SAMPLE}.csv | tr ',' '\t' >> ${RESULTS_DIR}/somatic_${SAMPLE}.tsv
+#		echo "Somatic true positives formatted for SigProfiler script"
+#		# cd $RESULTS_DIR
+#		# rm -r Scan2_Results_${SAMPLE}
+#
+#	done
 	#
 		echo "### Analyzing Scan2 mutational rates and true positives ### - END: $(date)"
 
@@ -551,13 +681,11 @@ if [ $STEP -eq 4 ];then
 	rm -rf $SCRATCH/$PROJECT/tmp*
 	echo results directory is $RESULTS_DIR
 	echo final directory is $FINAL_DIR
-	 
-	rsync -a $SCRATCH/$PROJECT/* $FINAL_DIR
-	 
-	 
-	echo "### Step 2 - Processing variants ### - END: $(date)" >> $PIPELINE_STATUS
+
+	rsync -a $SCRATCH/$PROJECT $FINAL_DIR
 
 	echo -e "END: $(date)\nRuntime: $(($(date +%s)-$START_TIME)) seconds"
+
 fi
 #### OLD CODE ####
 
@@ -641,19 +769,3 @@ fi
 #    --bam_suffix $BAM_SUFFIX --bam_regex $BAM_REGEX \
 #    --project $PROJECT --bulk $BULK --genome_version $GENOME_VERSION  \
 #    --std_err_out $STD_ERR_OUT_DIR --results_dir $RESULTS_DIR"
-
-
-#                DEPENDENCIES+=sbatch -e ${STD_ERR_OUT_DIR}/%A_sentieon_scan2_mmq1_%x.err -o ${STD_ERR_OUT_DIR}/%A_sentieon_scan2_mmq1_%x.out --time=7-00:00:00 --partition=cgawad --nodes=1 --cpus-per-task=24 --mem=64G --wrap "export bwt_max_mem=128G \
-#         export LD_PRELOAD=/share/software/user/open/jemalloc/5.3.0/lib/libjemalloc.so \
-#        sentieon driver \
-#        --interval $REGIONS_BED \
-#        -r $REF_FASTA \
-#         ${BAM_ARGS} \
-#        --algo Haplotyper --trim_soft_clip --dbsnp $DBSNP_VCF --min_map_qual 1 "${RESULTS_DIR}/${SCAN2_RESULTS}/gatk/hc_raw.mmq1.vcf""
-#                DEPENDENCIES+=sbatch -e ${STD_ERR_OUT_DIR}/%A_sentieon_scan2_mmq60_%x.err -o ${STD_ERR_OUT_DIR}/%A_sentieon_scan2_mmq60_%x.out --time=7-00:00:00 --partition=cgawad --nodes=1 --cpus-per-task=24 --mem=64G --wrap "export bwt_max_mem=128G \
-#         export LD_PRELOAD=/share/software/user/open/jemalloc/5.3.0/lib/libjemalloc.so \
-#        sentieon driver \
-#        --interval $REGIONS_BED \
-#        -r $REF_FASTA \
-#         ${BAM_ARGS} \
-#        --algo Haplotyper --trim_soft_clip --dbsnp $DBSNP_VCF --min_map_qual 60 "${RESULTS_DIR}/${SCAN2_RESULTS}/gatk/hc_raw.mmq60.vcf""

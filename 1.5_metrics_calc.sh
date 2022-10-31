@@ -115,7 +115,7 @@ cd $RESULTS_DIR
 #ml R/4.0.2 java biology samtools bedtools gatk bcftools
 #ml biology bwa samtools java
 
-
+ml purge
 ml gsl/2.3 R/4.0.2 java/1.8.0_131
 ml biology samtools/1.6 bcftools/1.6 bedtools/2.30.0 gatk/4.1.4.1
 module load biology sentieon/202112.01
@@ -231,10 +231,9 @@ echo "Read group: $RG"
 	    bedtools coverage -sorted -a $TARGETS_BED -b ${RECALIBRATED_BAM} >> ${SAMPLE}.targeted_coverage.tsv
 	    echo "Exome coverage done"
 	fi
-	echo "### Calculating QC metrics ### - END: $(date)"
+	echo "Calculating QC metric"
 
 
-#	echo -e "END: $(date)\nRuntime: $(($(date +%s)-$START_TIME)) seconds"
 #	rm -r split_aligning_${SAMPLE}
 #	rm ${SAMPLE}.rg.bam* ${SAMPLE}.bqsr ${SAMPLE}.marked.bam*
 #	rm ${SAMPLE}.bqsr.marked.n25chr.bam* ${SAMPLE}.bqsr.marked.n25chr.bed
@@ -254,12 +253,90 @@ echo "Read group: $RG"
 	if [ ! -f ${SAMPLE}_temp_qualimap_output/report.pdf ]; then
 	    echo "QualiMap encountered a problem and did not complete"
 	else
-	    mv ${SAMPLE}_temp_qualimap_output/report.pdf ${SAMPLE}.multiple_metrics.qualimap_report.pdf
-	    mv ${SAMPLE}_temp_qualimap_output/genome_results.txt ${SAMPLE}.multiple_metrics.qualimap_genome_results.txt
+
+    ml system poppler/0.47.0
+    pdfseparate -f 1 -l 6 ${SAMPLE}_temp_qualimap_output/report.pdf ${SAMPLE}_temp_qualimap_output/pages1-%d.pdf
+    pdfseparate -f 284 -l 296 ${SAMPLE}_temp_qualimap_output/report.pdf ${SAMPLE}_temp_qualimap_output/pages2-%d.pdf
+    pdfunite ${SAMPLE}_temp_qualimap_output/pages*.pdf `pwd`/${SAMPLE}.multiple_metrics.qualimap_report.pdf
+
+#	    mv ${SAMPLE}_temp_qualimap_output/report.pdf ${SAMPLE}.multiple_metrics.qualimap_report.pdf
+	    mv ${SAMPLE}_temp_qualimap_output/genome_results.txt `pwd`/${SAMPLE}.multiple_metrics.qualimap_genome_results.txt
 	    echo "QualiMap done"
 	fi
 
+rm -rf *_temp_qualimap_output
 
+ mkdir Mosdepth_Results
+ MOSDEPTH="/oak/stanford/groups/cgawad/Sequencing_Analysis_Tools"
+ MOSDEPTH_REF_DIR="/oak/stanford/groups/cgawad/Reference_Files/mosdepth_hg38"
+ ECDNA="${MOSDEPTH_REF_DIR}/ecDNA_2_sorted.bed"
+ ENHANCERS="${MOSDEPTH_REF_DIR}/NA12878_enhancers_grch38_s.bed"
+ XGEN_EXOME="${MOSDEPTH_REF_DIR}/xgen-exome-research-panel-targets_grch38_6col_s.bed"
+ PROMOTERS="${MOSDEPTH_REF_DIR}/Promoters_GrCh38_s.bed"
+ MICROSATELLITES="${MOSDEPTH_REF_DIR}/microsatellite_s.bed"
+ CPG_ISLANDS="${MOSDEPTH_REF_DIR}/CPG_Islands_s.bed"
+ REPEATS="${MOSDEPTH_REF_DIR}/repeats_grch38_s.bed"
+ MOS_RESULTS_DIR=`pwd`/Mosdepth_Results
+
+ ${MOSDEPTH}/mosdepth -t4 --thresholds 0,1,5,10,15,20,25,30,35,40,50,100,250,500,1000,2500,5000,10000 --by $ECDNA ${MOS_RESULTS_DIR}/${SAMPLE}.ecDNA ${SAMPLE}.bqsr.bam
+
+ zcat ${MOS_RESULTS_DIR}/${SAMPLE}.ecDNA.thresholds.bed.gz | awk '$23 = $3 - $2' | sed 's/ /\t/g' | cut -f5- | awk '{for(i=1;i<=NF;i++)$i=(a[i]+=$i)}END{print}' | sed 's/ /\t/g' | \
+ awk '{$20=$1/$19; print}' | sed 's/ /\t/g' |  awk '{$21=$2/$19; print}' | sed 's/ / \t/g' | awk '{$22=$3/$19; print}' | sed 's/ /\t/g' | awk '{$23=$4/$19; print}' | \
+ sed 's/ /\t/g' | awk '{$24=$5/$19; print}' | sed 's/ /\t/g' | awk '{$24=$6/$19; print}' | sed 's/ /\t/g' | awk '{$26=$7/$19; print}' | sed 's/ /\t/g' | \
+ awk '{$27=$8/$19; print }' | sed 's/ /\t/g' | awk '{$28=$9/$19; print}' | sed 's/ /\t/g' | awk '{$29=$10/$19; print}' | sed 's/ /\t/g' | awk '{$30=$11/$19; print}' | sed 's/ /\t/g' | awk '{$31=$12/$19; print}' | \
+ sed 's/ /\t/g' | awk '{$32=$13/$19; print}' | sed 's/ /\t/g' | awk '{$33=$14/$19; print}' | sed 's/ /\t/g' | awk '{$34=$15/$19; print}' | sed 's/ /\t/g' | awk '{$35=$16/$19; print}'  | sed 's/ /\t/g' | awk '{$36=$17/$19; print}'  | \
+ sed 's/ /\t/g' | awk '{$37=$18/$19; print}'  | sed 's/ /\t/g' | cut -f20- > ${MOS_RESULTS_DIR}/${SAMPLE}.ecDNA.thresholds
+ echo "ecDNA done"
+
+ ${MOSDEPTH}/mosdepth -t4 --thresholds 0,1,5,10,15,20,25,30,35,40,50,100,250,500,1000,2500,5000,10000 --by $MICROSATELLITES ${MOS_RESULTS_DIR}/${SAMPLE}.microsatellite ${SAMPLE}.bqsr.bam
+
+ zcat ${MOS_RESULTS_DIR}/${SAMPLE}.microsatellite.thresholds.bed.gz | awk '$23 = $3 - $2' | sed 's/ /\t/g' | cut -f5- | awk '{for(i=1;i<=NF;i++)$i=(a[i]+=$i)}END{print}' | sed 's/ /\t/g' | \
+ awk '{$20=$1/$19; print}' | sed 's/ /\t/g' |  awk '{$21=$2/$19; print}' | sed 's/ / \t/g' | awk '{$22=$3/$19; print}' | sed 's/ /\t/g' | awk '{$23=$4/$19; print}' | \
+ sed 's/ /\t/g' | awk '{$24=$5/$19; print}' | sed 's/ /\t/g' | awk '{$24=$6/$19; print}' | sed 's/ /\t/g' | awk '{$26=$7/$19; print}' | sed 's/ /\t/g' | \
+ awk '{$27=$8/$19; print }' | sed 's/ /\t/g' | awk '{$28=$9/$19; print}' | sed 's/ /\t/g' | awk '{$29=$10/$19; print}' | sed 's/ /\t/g' | awk '{$30=$11/$19; print}' | sed 's/ /\t/g' | awk '{$31=$12/$19; print}' | \
+ sed 's/ /\t/g' | awk '{$32=$13/$19; print}' | sed 's/ /\t/g' | awk '{$33=$14/$19; print}' | sed 's/ /\t/g' | awk '{$34=$15/$19; print}' | sed 's/ /\t/g' | awk '{$35=$16/$19; print}'  | sed 's/ /\t/g' | awk '{$36=$17/$19; print}'  | \
+ sed 's/ /\t/g' | awk '{$37=$18/$19; print}'  | sed 's/ /\t/g' | cut -f20- > ${MOS_RESULTS_DIR}/${SAMPLE}.microsatellite.thresholds
+ echo "Microsatellites done"
+
+ ${MOSDEPTH}/mosdepth -t4 --thresholds 0,1,5,10,15,20,25,30,35,40,50,100,250,500,1000,2500,5000,10000 --by $CpGI ${MOS_RESULTS_DIR}/${SAMPLE}.CpGI ${SAMPLE}.bqsr.bam
+
+ zcat ${MOS_RESULTS_DIR}/${SAMPLE}.CpGI.thresholds.bed.gz | awk '$23 = $3 - $2' | sed 's/ /\t/g' | cut -f5- | awk '{for(i=1;i<=NF;i++)$i=(a[i]+=$i)}END{print}' | sed 's/ /\t/g' | \
+ awk '{$20=$1/$19; print}' | sed 's/ /\t/g' |  awk '{$21=$2/$19; print}' | sed 's/ / \t/g' | awk '{$22=$3/$19; print}' | sed 's/ /\t/g' | awk '{$23=$4/$19; print}' | \
+ sed 's/ /\t/g' | awk '{$24=$5/$19; print}' | sed 's/ /\t/g' | awk '{$24=$6/$19; print}' | sed 's/ /\t/g' | awk '{$26=$7/$19; print}' | sed 's/ /\t/g' | \
+ awk '{$27=$8/$19; print }' | sed 's/ /\t/g' | awk '{$28=$9/$19; print}' | sed 's/ /\t/g' | awk '{$29=$10/$19; print}' | sed 's/ /\t/g' | awk '{$30=$11/$19; print}' | sed 's/ /\t/g' | awk '{$31=$12/$19; print}' | \
+ sed 's/ /\t/g' | awk '{$32=$13/$19; print}' | sed 's/ /\t/g' | awk '{$33=$14/$19; print}' | sed 's/ /\t/g' | awk '{$34=$15/$19; print}' | sed 's/ /\t/g' | awk '{$35=$16/$19; print}'  | sed 's/ /\t/g' | awk '{$36=$17/$19; print}'  | \
+ sed 's/ /\t/g' | awk '{$37=$18/$19; print}'  | sed 's/ /\t/g' | cut -f20- > ${MOS_RESULTS_DIR}/${SAMPLE}.CpGI.thresholds
+ echo "CpGIs done"
+
+ ${MOSDEPTH}/mosdepth -t4 --thresholds 0,1,5,10,15,20,25,30,35,40,50,100,250,500,1000,2500,5000,10000 --by $REPEATS ${MOS_RESULTS_DIR}/${SAMPLE}.repeats ${SAMPLE}.bqsr.bam
+
+ zcat ${MOS_RESULTS_DIR}/${SAMPLE}.repeats thresholds.bed.gz | awk '$23 = $3 - $2' | sed 's/ /\t/g' | cut -f5- | awk '{for(i=1;i<=NF;i++)$i=(a[i]+=$i)}END{print}' | sed 's/ /\t/g' | \
+ awk '{$20=$1/$19; print}' | sed 's/ /\t/g' |  awk '{$21=$2/$19; print}' | sed 's/ / \t/g' | awk '{$22=$3/$19; print}' | sed 's/ /\t/g' | awk '{$23=$4/$19; print}' | \
+ sed 's/ /\t/g' | awk '{$24=$5/$19; print}' | sed 's/ /\t/g' | awk '{$24=$6/$19; print}' | sed 's/ /\t/g' | awk '{$26=$7/$19; print}' | sed 's/ /\t/g' | \
+ awk '{$27=$8/$19; print }' | sed 's/ /\t/g' | awk '{$28=$9/$19; print}' | sed 's/ /\t/g' | awk '{$29=$10/$19; print}' | sed 's/ /\t/g' | awk '{$30=$11/$19; print}' | sed 's/ /\t/g' | awk '{$31=$12/$19; print}' | \
+ sed 's/ /\t/g' | awk '{$32=$13/$19; print}' | sed 's/ /\t/g' | awk '{$33=$14/$19; print}' | sed 's/ /\t/g' | awk '{$34=$15/$19; print}' | sed 's/ /\t/g' | awk '{$35=$16/$19; print}'  | sed 's/ /\t/g' | awk '{$36=$17/$19; print}'  | \
+ sed 's/ /\t/g' | awk '{$37=$18/$19; print}'  | sed 's/ /\t/g' | cut -f20- > ${MOS_RESULTS_DIR}/${SAMPLE}.repeats.thresholds
+ echo "repeats done"
+
+ ${MOSDEPTH}/mosdepth -t4 --thresholds 0,1,5,10,15,20,25,30,35,40,50,100,250,500,1000,2500,5000,10000 --by $ENHANCERS ${MOS_RESULTS_DIR}/${SAMPLE}.enhancers ${SAMPLE}.bqsr.bam
+
+ zcat ${MOS_RESULTS_DIR}/${SAMPLE}.enhancers.thresholds.bed.gz | awk '$23 = $3 - $2' | sed 's/ /\t/g' | cut -f5- | awk '{for(i=1;i<=NF;i++)$i=(a[i]+=$i)}END{print}' | sed 's/ /\t/g' | \
+ awk '{$20=$1/$19; print}' | sed 's/ /\t/g' |  awk '{$21=$2/$19; print}' | sed 's/ / \t/g' | awk '{$22=$3/$19; print}' | sed 's/ /\t/g' | awk '{$23=$4/$19; print}' | \
+ sed 's/ /\t/g' | awk '{$24=$5/$19; print}' | sed 's/ /\t/g' | awk '{$24=$6/$19; print}' | sed 's/ /\t/g' | awk '{$26=$7/$19; print}' | sed 's/ /\t/g' | \
+ awk '{$27=$8/$19; print }' | sed 's/ /\t/g' | awk '{$28=$9/$19; print}' | sed 's/ /\t/g' | awk '{$29=$10/$19; print}' | sed 's/ /\t/g' | awk '{$30=$11/$19; print}' | sed 's/ /\t/g' | awk '{$31=$12/$19; print}' | \
+ sed 's/ /\t/g' | awk '{$32=$13/$19; print}' | sed 's/ /\t/g' | awk '{$33=$14/$19; print}' | sed 's/ /\t/g' | awk '{$34=$15/$19; print}' | sed 's/ /\t/g' | awk '{$35=$16/$19; print}'  | sed 's/ /\t/g' | awk '{$36=$17/$19; print}'  | \
+ sed 's/ /\t/g' | awk '{$37=$18/$19; print}'  | sed 's/ /\t/g' | cut -f20- > ${MOS_RESULTS_DIR}/${SAMPLE}.enhancers.thresholds
+ echo "enhancers done"
+
+ ${MOSDEPTH}/mosdepth -t4 --thresholds 0,1,5,10,15,20,25,30,35,40,50,100,250,500,1000,2500,5000,10000 --by $XGEN_EXOME ${MOS_RESULTS_DIR}/${SAMPLE}.exome ${SAMPLE}.bqsr.bam
+
+ zcat ${MOS_RESULTS_DIR}/${SAMPLE}.exome.thresholds.bed.gz | awk '$23 = $3 - $2' | sed 's/ /\t/g' | cut -f5- | awk '{for(i=1;i<=NF;i++)$i=(a[i]+=$i)}END{print}' | sed 's/ /\t/g' | \
+ awk '{$20=$1/$19; print}' | sed 's/ /\t/g' |  awk '{$21=$2/$19; print}' | sed 's/ / \t/g' | awk '{$22=$3/$19; print}' | sed 's/ /\t/g' | awk '{$23=$4/$19; print}' | \
+ sed 's/ /\t/g' | awk '{$24=$5/$19; print}' | sed 's/ /\t/g' | awk '{$24=$6/$19; print}' | sed 's/ /\t/g' | awk '{$26=$7/$19; print}' | sed 's/ /\t/g' | \
+ awk '{$27=$8/$19; print }' | sed 's/ /\t/g' | awk '{$28=$9/$19; print}' | sed 's/ /\t/g' | awk '{$29=$10/$19; print}' | sed 's/ /\t/g' | awk '{$30=$11/$19; print}' | sed 's/ /\t/g' | awk '{$31=$12/$19; print}' | \
+ sed 's/ /\t/g' | awk '{$32=$13/$19; print}' | sed 's/ /\t/g' | awk '{$33=$14/$19; print}' | sed 's/ /\t/g' | awk '{$34=$15/$19; print}' | sed 's/ /\t/g' | awk '{$35=$16/$19; print}'  | sed 's/ /\t/g' | awk '{$36=$17/$19; print}'  | \
+ sed 's/ /\t/g' | awk '{$37=$18/$19; print}'  | sed 's/ /\t/g' | cut -f20- > ${MOS_RESULTS_DIR}/${SAMPLE}.exome.thresholds
+ echo "exome done"
 
 echo "###Calculating QC METRICS Done #### Sample: $SAMPLE Time: $(date)" >> $SENTIEON_STATUS
 
