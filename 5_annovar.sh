@@ -3,7 +3,7 @@
 #SBATCH --job-name=GATK_3_process_variants
 #SBATCH --cpus-per-task=8
 #SBATCH --nodes=1
-#SBATCH --time=95:00:00
+#SBATCH --time=6-23:00:00
 #SBATCH --partition=cgawad
 #SBATCH --mem=120G
 

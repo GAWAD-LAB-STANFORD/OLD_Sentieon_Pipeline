@@ -3,7 +3,7 @@
 #SBATCH --job-name=sig_profiler
 #SBATCH --cpus-per-task=1
 #SBATCH --nodes=1
-#SBATCH --time=1-00:00:00
+#SBATCH --time=6-23:00:00
 #SBATCH --partition=cgawad
 
 START_TIME=$(date +%s)
@@ -31,7 +31,7 @@ while [ "$1" != "" ]; do
                             ;;
         --script_dir )      shift
                             SCRIPT_DIR=$1
-                            ;;                   
+                            ;;
     esac
     shift
 done

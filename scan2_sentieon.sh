@@ -1,7 +1,7 @@
 #!/bin/bash
 #
 #SBATCH --job-name=sentieon_scan2
-#SBATCH --time=7-00:00:00
+#SBATCH --time=6-23:00:00
 #SBATCH --partition=cgawad
 #SBATCH --nodes=1
 #SBATCH --cpus-per-task=24

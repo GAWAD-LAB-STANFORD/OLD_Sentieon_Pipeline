@@ -1,16 +1,19 @@
 #!/bin/bash
 #
 #SBATCH --job-name=Scan2
-#SBATCH --time=4-23:00:00
+#SBATCH --time=6-23:00:00
 #SBATCH --partition=cgawad
 #SBATCH --cpus-per-task=2
 #SBATCH --nodes=1
 #SBATCH --mem=31G
 
+
 START_TIME=$(date +%s)
 TOOLS_DIR="/oak/stanford/groups/cgawad/Sequencing_Analysis_Tools/"
 #BAM_REGEX=".*.bam"
 #BAM_SUFFIX=".bam"
+
+
 
 ###IMPORTANT NOTE###
 
@@ -54,6 +57,8 @@ TOOLS_DIR="/oak/stanford/groups/cgawad/Sequencing_Analysis_Tools/"
 #IN update_scan2 CONDA ENVIRONMENT ALREADY HAVE THIS LINE ADDED IN
 
 ##MAY NEED TO DO IF STATEMENT WHERE IF ITS EXOME JUST DONT INPUT REGIONS FOR CALL_MUTATIONS/MAKE_PANEL, NOT ENTIRELY SURE THE REGIONS DO ANYTHING IF ITS NOT CALLING MUTATIONS, CUZ IT SEEMS LIKE IT ACTUALLY MAKES THINGS SLOWER/HANG WHEN CALCULATING HOW TO SPLIT UP THE JOBS BY REGION
+
+#commented out "resources.mem" part of script, may need to put this back in if Scan2 is breaking
 
 
 #Default CROSS_SAMPLE_BAM folder
@@ -182,8 +187,9 @@ CROSS_SAMPLE_PANEL=$RESULTS_DIR/$SCAN2_RESULTS/panel/panel.tab.gz
 GATK_VCF=$RESULTS_DIR/$SCAN2_RESULTS/gatk/hc_raw.mmq60.vcf
 
 ml purge
-ml system gsl/2.3 curl/7.54.0 devel java/1.8.0_131 perl/5.26.0
-ml math R/4.0.2 biology gatk/4.1.4.1 bedtools/2.27.1 samtools/1.8 bwa/0.7.17 sentieon/202112.01
+#ml system gsl/2.3 curl/7.54.0 devel java/1.8.0_131 perl/5.26.0
+#ml math R/4.0.2 biology gatk/4.1.4.1 bedtools/2.27.1 samtools/1.8 bwa/0.7.17 sentieon/202112.01
+#ml sentieon/202112.01
 export SENTIEON_INSTALL_DIR=/share/software/user/restricted/sentieon/202112.01/ #your Sentieon package location
 export SENTIEON_LICENSE=license4.stanford.edu:5443 #your license file location
 
@@ -415,7 +421,8 @@ if [ $STEP -eq 1 ]; then
 	scan2 validate
 #--regions-file $INTERVAL_LIST \
 #uncomment after testing mustig rescue
-DEPENDENCIES=( $(sbatch --time=5-00:00:00 -p cgawad scan2 run --joblimit 95 --snakemake-args " --keep-going --max-status-checks-per-second 0.1" --cluster 'sbatch -p cgawad -c {threads} --mem={resources.mem}  -t 7-00:00:00 -o %logdir/slurm-%A.log') )
+# --mem={resources.mem}   <---- put this back into the sbatch args if shit breaks
+DEPENDENCIES=( $(sbatch --time=5-00:00:00 -p cgawad scan2 run --joblimit 95 --snakemake-args " --keep-going --max-status-checks-per-second 0.1" --cluster 'sbatch -p cgawad -c {threads} --mem={resources.mem} -t 7-00:00:00 -o %logdir/slurm-%A.log') )
 	echo dependencies are ${DEPENDENCIES[-1]}
 	DEPENDENCIES="${DEPENDENCIES[-1]}"
 	echo dependencies are ${DEPENDENCIES}
@@ -478,7 +485,7 @@ echo "### Running call_mutations SAMPLE: $SAMPLE_NAME Time: $(date) ###" >> $SCA
 
 #--regions-file $INTERVAL_LIST \
 #uncomment this after testing mutrescue
-
+#--mem={resources.mem} <--- put this back in cluster sbatch args if stuff breaks
 	DEPENDENCIES=( $(sbatch --time=5-00:00:00 -p cgawad scan2 run --joblimit 95 --snakemake-args " --keep-going --max-status-checks-per-second 0.1" --cluster 'sbatch -p cgawad -c {threads} --mem={resources.mem} -t 7-00:00:00 -o %logdir/slurm-%A.log') )
 #
 #
@@ -545,8 +552,8 @@ if [ $STEP -eq 3 ];then
 		${SCAN2_RESCUE_ARGS}
 
 	scan2 validate
-
-	DEPENDENCIES+=( $(sbatch --time=5-00:00:00 -p cgawad scan2 rescue --joblimit 20 --snakemake-args " --keep-going --max-status-checks-per-second 0.1" --cluster 'sbatch -p cgawad -c {threads} --mem={resources.mem}  -t 7-00:00:00 -o %logdir/slurm-%A.log') )
+#--mem={resources.mem} <--- put this back in cluster sbatch args if stuff breaks
+	DEPENDENCIES+=( $(sbatch --time=5-00:00:00 -p cgawad scan2 rescue --joblimit 20 --snakemake-args " --keep-going --max-status-checks-per-second 0.1" --cluster 'sbatch -p cgawad -c {threads} --mem={resources.mem} -t 7-00:00:00 -o %logdir/slurm-%A.log') )
 	DEPENDENCIES="${DEPENDENCIES[-1]}"
 	
 	echo options about to be passed in to step4 is ${OPTIONS[*]}
@@ -568,6 +575,9 @@ if [ $STEP -eq 4 ];then
 	cd $RESULTS_DIR/$SCAN2_RESULTS
 	results="${RESULTS_DIR}/${SCAN2_RESULTS}/results"
 	mkdir -p $results
+	MERGED_TSV="${results}/all_cells_merged.tsv"
+	count=0
+	MERGED_VCF="${results}/all_cells_merged.vcf"
 	for i in ${BAM_NAMES}; do
         #tsv_extract saves the dataframes in the R objects as TSVs
                 SAMPLE_NAME=${i%.realigned_deduped_sorted.bam}
@@ -601,11 +611,20 @@ if [ $STEP -eq 4 ];then
 		awk 'BEGIN{ FS=OFS="\t" } {$6 = $6 FS (NR==1? "FILTER" : ".") }1' $TSV > tmp && mv tmp $TSV
 
 		#sed -i '1s/^/<added text> /' $TSV
-                #Sigprofiler should just work after changing column names to match so just run sig profiler now
-		srun -e ${STD_ERR_OUT_DIR}/%A_scan2_sig_profile_%x.err -o ${STD_ERR_OUT_DIR}/%A_scan2_sig_profile_%x.out \
-                        ${SCRIPT_DIR}/SigProfiler.sh --project "${PROJECT}.tranche_${TRANCHE}" \
+                #Run SigProfiler for single cells
+		ml purge
+		sh ${SCRIPT_DIR}/Scan2_SigProfiler.sh --project "${PROJECT}.tranche_${TRANCHE}" \
                         --tsv $TSV \
-                        --script_dir ${SCRIPT_DIR} --results_dir ${results} --project ${PROJECT}
+                        --script_dir ${SCRIPT_DIR} --results_dir ${results} --project ${SAMPLE_NAME}
+		
+		#add tsv with sample name in columns to merged tsv (may want to only run annovar on this
+		#think there's a problem with inserting sample into these columns, change back to 6 if this doesn't work
+		awk -vsample="$SAMPLE_NAME" 'BEGIN{ FS=OFS="\t" } {$9 = $9 FS (NR==1? "SAMPLE" : sample) }1' $TSV > tmp
+		if [ $count -eq 0 ]; then
+			head -n 1 tmp > $MERGED_TSV 
+		fi
+		sed '1d' tmp >> $MERGED_TSV
+		rm tmp
 		#now try to convert to vcf
 		#first insert a hashtag in front of the column names
 		sed '0,/CHROM/{s/CHROM/#CHROM/}' $TSV > temp.tsv
@@ -615,10 +634,25 @@ if [ $STEP -eq 4 ];then
 		grep '##' $GATK_VCF > temp
 		grep -E "" $TSV >> temp
 		mv temp $VCF	
+		
+		#sed '0,/CHROM/{s/CHROM/#CHROM/}' $MERGED_TSV > temp.tsv
+                #mv temp.tsv $MERGED_TSV
+                MERGED_VCF="${MERGED_TSV%.tsv}.vcf"
+                #get a header from the original vcf
+                sed '0,/CHROM/{s/CHROM/#CHROM/}' $MERGED_TSV > temp2.tsv
+                mv temp2.tsv $MERGED_TSV
+		sed '0,/##CHROM/{s/##CHROM/#CHROM/}' $MERGED_TSV > temp2.tsv
+                mv temp2.tsv $MERGED_TSV
+		grep '##' $GATK_VCF > temp2
+                grep -E "" $MERGED_TSV >> temp2
+                mv temp2 $MERGED_VCF
+
+
+		#Now that we have VCF, attempt to make a merged version
 		#try annotating lol
 		ml java/1.8.0_131 perl/5.26.0 biology gatk/4.1.4.1 bedtools/2.30.0 samtools/1.8 vcftools/0.1.15
 		ANNOTATED_VCF="${VCF%.vcf}_annotated.vcf"
-		ANNOTATED_TXT="${ANNOTATED_VCF}.hg38_multianno.txt"
+		ANNOTATED_TXT="${SAMPLE_NAME}_scan2_annotated.vcf.hg38_multianno.txt"
 		echo annotated txt: $ANNOTATED_TXT
 		echo vcf: $VCF
 		echo annovar_dir: $ANNOVAR_DIR
@@ -626,15 +660,54 @@ if [ $STEP -eq 4 ];then
 		perl ${ANNOVAR_DIR}/table_annovar.pl $VCF -vcfinput -operation g,f,f,f,f,f,f \
 	    		${ANNOVAR_DIR}/humandb -buildver $GENOME_VERSION \
 	    		-out $ANNOTATED_VCF -nastring . -remove -otherinfo \
-	    		-protocol refGene,avsnp150,dbnsfp35c,clinvar_20190305,cosmic91_coding,cosmic91_noncoding,gnomad211_exome		
-		
-		mv $ANOTATED_TXT $results
+	    		-protocol refGene,avsnp150,dbnsfp35c,clinvar_20190305,cosmic91_coding,cosmic91_noncoding,gnomad211_exome
 
-
+		mv $ANNOTATED_TXT $results
+		echo count is $count
+		count=$((count + 1))
 
         done
+	sh ${SCRIPT_DIR}/Scan2_SigProfiler.sh --project "${PROJECT}.tranche_${TRANCHE}" \
+                        --tsv $MERGED_TSV \
+                        --script_dir ${SCRIPT_DIR} --results_dir ${results} --project ${PROJECT}_merged
+	#annotating the file too cuz why not
+
+	ANNOTATED_MERGED_VCF=${MERGED_VCF}_scan2
+	perl ${ANNOVAR_DIR}/table_annovar.pl $MERGED_VCF -vcfinput -operation g,f,f,f,f,f,f \
+                        ${ANNOVAR_DIR}/humandb -buildver $GENOME_VERSION \
+                        -out $ANNOTATED_MERGED_VCF -nastring . -remove -otherinfo \
+                        -protocol refGene,avsnp150,dbnsfp35c,clinvar_20190305,cosmic91_coding,cosmic91_noncoding,gnomad211_exome
 	#should do a merge of all vcf files after finished annotating and doing sigprofiler, don't really see a problem with doing sigprofiler and annotate iteratively but also no reason can't do it at the end after merging 
 
+
+
+ml poppler
+cd $RESULTS_DIR/$SCAN2_RESULTS/results
+
+#get the candidates, i think this should pull out clonal and non-clonal correctly 
+## find sites with >1 sample called
+awk '$105 == "0/1" || $105 == "1/1"' all_cells_merged.vcf_scan2.hg38_multianno.txt | cut -f1-5 | sort | uniq -c | awk '$1>1' | cut -c9- | sort > multiple_cells
+ 
+## pull out calls with 1 sample called
+grep -vf multiple_cells all_cells_merged.vcf_scan2.hg38_multianno.txt > 01_non_clonal_candidates.tsv
+
+## find sites with >1 sample called
+awk '$105 == "0/1" || $105 == "1/1"' all_cells_merged.vcf_scan2.hg38_multianno.txt | cut -f1-5 | sort | uniq -c | awk '$1>1' | cut -c9- | sort > multiple_cells
+
+## pull out calls with >1 sample called
+grep -f multiple_cells all_cells_merged.vcf_scan2.hg38_multianno.txt > 01_clonal_candidates.tsv
+
+
+
+
+pdfunite ./*SigProfiler_Results/SBS96/Suggested_Solution/COSMIC*/*pdf $RESULTS_DIR/01_somatic_signatures.pdf
+mv 01_somatic_signatures.pdf ..
+
+ls *tsv | parallel 'sed -n "2,4p" {} | sed "s/^/{}\t/" ' > all_mut_burden.tsv
+head -n1 *mutburden.tsv | sort | uniq > head
+cat head all_mut_burden.tsv > $RESULTS_DIR/01_all_mutation_burden.tsv
+
+cd $RESULTS_DIR
 
 	#uncomment after testing mutsig rescue
 #	for i in ${BAM_NAMES}; do

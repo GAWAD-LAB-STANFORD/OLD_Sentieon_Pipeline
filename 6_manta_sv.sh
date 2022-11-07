@@ -3,7 +3,7 @@
 #SBATCH --job-name=manta_sv
 #SBATCH --cpus-per-task=6
 #SBATCH --nodes=1
-#SBATCH --time=95:00:00
+#SBATCH --time=6-23:00:00
 #SBATCH --partition=cgawad
 #SBATCH --mem=90G
 
@@ -75,14 +75,19 @@ pdfunite `pwd`/*Multiple_Metric_Files/*.pdf `pwd`/01_Combined_Metric_Plots.pdf
 mv ./SigProfiler_Germline_PDFs/01_Combined_Germline_Sigprofiler.pdf `pwd`
 
 #calculate and combine persent of regions covered
-#cd $RESULTS_DIR
+cd $RESULTS_DIR
+
 zcat `pwd`/Mosdepth_Results/*micro*thresholds.bed.gz | head -n1 | cut -f5- | sed "s/^/Sample\tRegion\t/g" > `pwd`/Mosdepth_Results/mos_header
+
 cd Mosdepth_Results
+
 ls *thresholds | parallel 'cat {} | sed "s/^/{}\t/g" | sed "s/.thresholds//g" | sed "s/\./\t/" ' > 01.Combined_Mosdepth_Region_Percent_pre.tsv
+
 cat mos_header 01.Combined_Mosdepth_Region_Percent_pre.tsv > 01.Combined_Mosdepth_Region_Percent.tsv
+
 mv 01.Combined_Mosdepth_Region_Percent.tsv ..
 
-#cd $RESULTS_DIR
+cd $RESULTS_DIR
 
 # calculate variant class count for germline, somatic, and somatic clonal
 cut -f4,5,115,119 *extract_snp.hg38_multianno.final.tsv | grep -E '0/1|1\|1|1/1|0\|1' | cut -f1-3 | sort | uniq -c | sort -k4,4 -k1,1nr | grep -v "*" > 01.germline.merged.variant_class_count.tsv
@@ -93,12 +98,11 @@ rm -rf $RESULTS_DIR/tmp*
 echo "results directory is ${RESULTS_DIR}"
 echo "final directory is ${FINAL_DIR}"
 
-rm -rf *output
+rm -rf $RESULTS_DIR/*output
 mkdir -p $FINAL_DIR
-rsync -a * $FINAL_DIR
-echo "current directory is `pwd`"
-#rm -rf `pwd`
+rsync -a $RESULTS_DIR/* $FINAL_DIR
 
-#rsync -a $RESULTS_DIR $FINAL_DIR/
+echo "current directory is `pwd`"
+#rm -rf $RESULTS_DIR
 
 echo "### Manta SV done  ###"

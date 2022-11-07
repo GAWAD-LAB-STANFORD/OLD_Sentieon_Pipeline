@@ -4,7 +4,7 @@
 #SBATCH --nodes=1
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=115G
-#SBATCH --time=4-00:00:00
+#SBATCH --time=6-23:00:00
 #SBATCH --partition=cgawad
 
 

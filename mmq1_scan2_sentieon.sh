@@ -1,18 +1,18 @@
 #!/bin/bash
 #
 #SBATCH --job-name=sentieon_scan2
-#SBATCH --time=7-00:00:00
+#SBATCH --time=6-23:00:00
 #SBATCH --partition=cgawad
 #SBATCH --nodes=1
-#SBATCH --cpus-per-task=24
-#SBATCH --mem=128G
+#SBATCH --cpus-per-task=8
+#SBATCH --mem=120G
 
 #resources here may or may not be too much and causing a bug where the job isn't submitted,
 #lower to 16 cpus-per-task and 64G mem if this happens again
 
 while [ "$1" != "" ]; do
     case $1 in
-        
+
         --results-dir )     shift
                             RESULTS_DIR=$1
                             ;;
@@ -25,7 +25,7 @@ while [ "$1" != "" ]; do
 	--ref )		    shift
 			    REF_FASTA=$1
 			    ;;
-	--dbsnp )	    shift    
+	--dbsnp )	    shift
 			    DBSNP_VCF=$1
 			    ;;
 	--scan2-results )   shift
@@ -60,7 +60,7 @@ MALLOC_CONF=metadata_thp:auto,background_thread:true,dirty_decay_ms:30000,muzzy_
 
 cd ${RESULTS_DIR}
 
-export bwt_max_mem=128G
+export bwt_max_mem=120G
 
 echo "normal sample is ${NORMAL_BAM_PATH}"
 echo "cross dir is ${CROSS_SAMPLE_DIR}"

@@ -2,7 +2,7 @@
 #
 #SBATCH --job-name=1.5_metrics_calc
 #SBATCH --cpus-per-task=2
-#SBATCH --time=167:00:00
+#SBATCH --time=6-23:00:00
 #SBATCH --partition=cgawad
 #SBATCH --mem=31G
 #SBATCH --nodes=1
@@ -278,7 +278,7 @@ rm -rf *_temp_qualimap_output
  REPEATS="${MOSDEPTH_REF_DIR}/repeats_grch38_s.bed"
  MOS_RESULTS_DIR=`pwd`/Mosdepth_Results
 
- ${MOSDEPTH}/mosdepth -t4 --thresholds 0,1,5,10,15,20,25,30,35,40,50,100,250,500,1000,2500,5000,10000 --by $ECDNA ${MOS_RESULTS_DIR}/${SAMPLE}.ecDNA ${SAMPLE}.bqsr.bam
+ ${MOSDEPTH}/mosdepth -t4 --thresholds 0,1,5,10,15,20,25,30,35,40,50,100,250,500,1000,2500,5000,10000 --by $ECDNA ${MOS_RESULTS_DIR}/${SAMPLE}.ecDNA ${SAMPLE}.recalibrated_realigned_deduped_sorted.bam
 
  zcat ${MOS_RESULTS_DIR}/${SAMPLE}.ecDNA.thresholds.bed.gz | awk '$23 = $3 - $2' | sed 's/ /\t/g' | cut -f5- | awk '{for(i=1;i<=NF;i++)$i=(a[i]+=$i)}END{print}' | sed 's/ /\t/g' | \
  awk '{$20=$1/$19; print}' | sed 's/ /\t/g' |  awk '{$21=$2/$19; print}' | sed 's/ / \t/g' | awk '{$22=$3/$19; print}' | sed 's/ /\t/g' | awk '{$23=$4/$19; print}' | \
@@ -288,7 +288,7 @@ rm -rf *_temp_qualimap_output
  sed 's/ /\t/g' | awk '{$37=$18/$19; print}'  | sed 's/ /\t/g' | cut -f20- > ${MOS_RESULTS_DIR}/${SAMPLE}.ecDNA.thresholds
  echo "ecDNA done"
 
- ${MOSDEPTH}/mosdepth -t4 --thresholds 0,1,5,10,15,20,25,30,35,40,50,100,250,500,1000,2500,5000,10000 --by $MICROSATELLITES ${MOS_RESULTS_DIR}/${SAMPLE}.microsatellite ${SAMPLE}.bqsr.bam
+ ${MOSDEPTH}/mosdepth -t4 --thresholds 0,1,5,10,15,20,25,30,35,40,50,100,250,500,1000,2500,5000,10000 --by $MICROSATELLITES ${MOS_RESULTS_DIR}/${SAMPLE}.microsatellite ${SAMPLE}.recalibrated_realigned_deduped_sorted.bam
 
  zcat ${MOS_RESULTS_DIR}/${SAMPLE}.microsatellite.thresholds.bed.gz | awk '$23 = $3 - $2' | sed 's/ /\t/g' | cut -f5- | awk '{for(i=1;i<=NF;i++)$i=(a[i]+=$i)}END{print}' | sed 's/ /\t/g' | \
  awk '{$20=$1/$19; print}' | sed 's/ /\t/g' |  awk '{$21=$2/$19; print}' | sed 's/ / \t/g' | awk '{$22=$3/$19; print}' | sed 's/ /\t/g' | awk '{$23=$4/$19; print}' | \
@@ -298,7 +298,7 @@ rm -rf *_temp_qualimap_output
  sed 's/ /\t/g' | awk '{$37=$18/$19; print}'  | sed 's/ /\t/g' | cut -f20- > ${MOS_RESULTS_DIR}/${SAMPLE}.microsatellite.thresholds
  echo "Microsatellites done"
 
- ${MOSDEPTH}/mosdepth -t4 --thresholds 0,1,5,10,15,20,25,30,35,40,50,100,250,500,1000,2500,5000,10000 --by $CpGI ${MOS_RESULTS_DIR}/${SAMPLE}.CpGI ${SAMPLE}.bqsr.bam
+ ${MOSDEPTH}/mosdepth -t4 --thresholds 0,1,5,10,15,20,25,30,35,40,50,100,250,500,1000,2500,5000,10000 --by $CpGI ${MOS_RESULTS_DIR}/${SAMPLE}.CpGI ${SAMPLE}.recalibrated_realigned_deduped_sorted.bam
 
  zcat ${MOS_RESULTS_DIR}/${SAMPLE}.CpGI.thresholds.bed.gz | awk '$23 = $3 - $2' | sed 's/ /\t/g' | cut -f5- | awk '{for(i=1;i<=NF;i++)$i=(a[i]+=$i)}END{print}' | sed 's/ /\t/g' | \
  awk '{$20=$1/$19; print}' | sed 's/ /\t/g' |  awk '{$21=$2/$19; print}' | sed 's/ / \t/g' | awk '{$22=$3/$19; print}' | sed 's/ /\t/g' | awk '{$23=$4/$19; print}' | \
@@ -308,7 +308,7 @@ rm -rf *_temp_qualimap_output
  sed 's/ /\t/g' | awk '{$37=$18/$19; print}'  | sed 's/ /\t/g' | cut -f20- > ${MOS_RESULTS_DIR}/${SAMPLE}.CpGI.thresholds
  echo "CpGIs done"
 
- ${MOSDEPTH}/mosdepth -t4 --thresholds 0,1,5,10,15,20,25,30,35,40,50,100,250,500,1000,2500,5000,10000 --by $REPEATS ${MOS_RESULTS_DIR}/${SAMPLE}.repeats ${SAMPLE}.bqsr.bam
+ ${MOSDEPTH}/mosdepth -t4 --thresholds 0,1,5,10,15,20,25,30,35,40,50,100,250,500,1000,2500,5000,10000 --by $REPEATS ${MOS_RESULTS_DIR}/${SAMPLE}.repeats ${SAMPLE}.recalibrated_realigned_deduped_sorted.bam
 
  zcat ${MOS_RESULTS_DIR}/${SAMPLE}.repeats thresholds.bed.gz | awk '$23 = $3 - $2' | sed 's/ /\t/g' | cut -f5- | awk '{for(i=1;i<=NF;i++)$i=(a[i]+=$i)}END{print}' | sed 's/ /\t/g' | \
  awk '{$20=$1/$19; print}' | sed 's/ /\t/g' |  awk '{$21=$2/$19; print}' | sed 's/ / \t/g' | awk '{$22=$3/$19; print}' | sed 's/ /\t/g' | awk '{$23=$4/$19; print}' | \
@@ -318,7 +318,7 @@ rm -rf *_temp_qualimap_output
  sed 's/ /\t/g' | awk '{$37=$18/$19; print}'  | sed 's/ /\t/g' | cut -f20- > ${MOS_RESULTS_DIR}/${SAMPLE}.repeats.thresholds
  echo "repeats done"
 
- ${MOSDEPTH}/mosdepth -t4 --thresholds 0,1,5,10,15,20,25,30,35,40,50,100,250,500,1000,2500,5000,10000 --by $ENHANCERS ${MOS_RESULTS_DIR}/${SAMPLE}.enhancers ${SAMPLE}.bqsr.bam
+ ${MOSDEPTH}/mosdepth -t4 --thresholds 0,1,5,10,15,20,25,30,35,40,50,100,250,500,1000,2500,5000,10000 --by $ENHANCERS ${MOS_RESULTS_DIR}/${SAMPLE}.enhancers ${SAMPLE}.recalibrated_realigned_deduped_sorted.bam
 
  zcat ${MOS_RESULTS_DIR}/${SAMPLE}.enhancers.thresholds.bed.gz | awk '$23 = $3 - $2' | sed 's/ /\t/g' | cut -f5- | awk '{for(i=1;i<=NF;i++)$i=(a[i]+=$i)}END{print}' | sed 's/ /\t/g' | \
  awk '{$20=$1/$19; print}' | sed 's/ /\t/g' |  awk '{$21=$2/$19; print}' | sed 's/ / \t/g' | awk '{$22=$3/$19; print}' | sed 's/ /\t/g' | awk '{$23=$4/$19; print}' | \
@@ -328,7 +328,7 @@ rm -rf *_temp_qualimap_output
  sed 's/ /\t/g' | awk '{$37=$18/$19; print}'  | sed 's/ /\t/g' | cut -f20- > ${MOS_RESULTS_DIR}/${SAMPLE}.enhancers.thresholds
  echo "enhancers done"
 
- ${MOSDEPTH}/mosdepth -t4 --thresholds 0,1,5,10,15,20,25,30,35,40,50,100,250,500,1000,2500,5000,10000 --by $XGEN_EXOME ${MOS_RESULTS_DIR}/${SAMPLE}.exome ${SAMPLE}.bqsr.bam
+ ${MOSDEPTH}/mosdepth -t4 --thresholds 0,1,5,10,15,20,25,30,35,40,50,100,250,500,1000,2500,5000,10000 --by $XGEN_EXOME ${MOS_RESULTS_DIR}/${SAMPLE}.exome ${SAMPLE}.recalibrated_realigned_deduped_sorted.bam
 
  zcat ${MOS_RESULTS_DIR}/${SAMPLE}.exome.thresholds.bed.gz | awk '$23 = $3 - $2' | sed 's/ /\t/g' | cut -f5- | awk '{for(i=1;i<=NF;i++)$i=(a[i]+=$i)}END{print}' | sed 's/ /\t/g' | \
  awk '{$20=$1/$19; print}' | sed 's/ /\t/g' |  awk '{$21=$2/$19; print}' | sed 's/ / \t/g' | awk '{$22=$3/$19; print}' | sed 's/ /\t/g' | awk '{$23=$4/$19; print}' | \

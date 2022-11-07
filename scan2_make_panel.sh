@@ -1,7 +1,7 @@
 #!/bin/bash
 #
 #SBATCH --job-name=Scan2_call_mutations
-#SBATCH --time=7-00:00:00
+#SBATCH --time=6-23:00:00
 #SBATCH --partition=cgawad
 #SBATCH --cpus-per-task=10
 #SBATCH --mem=150G
