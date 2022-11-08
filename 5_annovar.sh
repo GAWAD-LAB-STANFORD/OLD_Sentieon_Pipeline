@@ -10,7 +10,7 @@
 
 echo "### Annotating SNPs and Indels ###: $(date)"
 ml gsl/2.3
-ml R/4.0.2 java perl biology gatk bedtools samtools
+ml R/4.2.0 java perl biology gatk bedtools samtools
 export R_LIBS="/home/groups/cgawad/R_libs"
 
 ml python/3.6.1
