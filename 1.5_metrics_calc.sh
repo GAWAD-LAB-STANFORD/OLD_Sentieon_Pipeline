@@ -169,48 +169,48 @@ echo "Read group: $RG"
 	echo "CollectOxoGMetrics done"
 
 	# cat <(samtools view -SH ${SAMPLE}${BAM_SUFFIX}) <(samtools view -S ${SAMPLE}${BAM_SUFFIX} | shuf -n 5000000) | samtools view -b - > ${SAMPLE}${BAM_5M_SUFFIX}
-	BAM_5M_SUFFIX=$(echo $BAM_SUFFIX | sed "s/.bam/.5M.bam/")
-	TOTAL_READS=$(samtools view -c ${RECALIBRATED_BAM})
-	FRACTION=$(awk -v y="$TOTAL_READS" 'BEGIN {printf "%3f", 5000000 / y}')
-	echo "start 5M read coverage stuff: $(date)"
-	if [ $TOTAL_READS -ge 5000000 ] && [ ! -z $FRACTION ]; then
-	    gatk --java-options "-XX:+UseParallelGC -XX:ParallelGCThreads=4 -Xmx31g -Xms31G" DownsampleSam \
-		-I ${RECALIBRATED_BAM} -O ${SAMPLE}${BAM_5M_SUFFIX} \
-		--PROBABILITY $FRACTION --VALIDATION_STRINGENCY SILENT \
-		--MAX_RECORDS_IN_RAM 5500000
-	    echo "5M downsample done"
-	    samtools index ${SAMPLE}${BAM_5M_SUFFIX}
-	    echo -e "chr\tstart\tend\tcovered_features\tcovered_bases\tbed_length\tbreadth_coverage_fraction" > ${SAMPLE}.wgs_5M_read_coverage.tsv
-	    bedtools coverage -g $REF_GENOME -sorted -a $N25CHR_BED -b ${SAMPLE}${BAM_5M_SUFFIX} >> ${SAMPLE}.wgs_5M_read_coverage.tsv
-	    echo "5 million read coverage done"
+#	BAM_5M_SUFFIX=$(echo $BAM_SUFFIX | sed "s/.bam/.5M.bam/")
+#	TOTAL_READS=$(samtools view -c ${RECALIBRATED_BAM})
+#	FRACTION=$(awk -v y="$TOTAL_READS" 'BEGIN {printf "%3f", 5000000 / y}')
+#	echo "start 5M read coverage stuff: $(date)"
+#	if [ $TOTAL_READS -ge 5000000 ] && [ ! -z $FRACTION ]; then
+#	    gatk --java-options "-XX:+UseParallelGC -XX:ParallelGCThreads=4 -Xmx31g -Xms31G" DownsampleSam \
+#		-I ${RECALIBRATED_BAM} -O ${SAMPLE}${BAM_5M_SUFFIX} \
+#		--PROBABILITY $FRACTION --VALIDATION_STRINGENCY SILENT \
+#		--MAX_RECORDS_IN_RAM 5500000
+#	    echo "5M downsample done"
+#	    samtools index ${SAMPLE}${BAM_5M_SUFFIX}
+#	    echo -e "chr\tstart\tend\tcovered_features\tcovered_bases\tbed_length\tbreadth_coverage_fraction" > ${SAMPLE}.wgs_5M_read_coverage.tsv
+#	    bedtools coverage -g $REF_GENOME -sorted -a $N25CHR_BED -b ${SAMPLE}${BAM_5M_SUFFIX} >> ${SAMPLE}.wgs_5M_read_coverage.tsv
+#	    echo "5 million read coverage done"
 
 	    #samtools view -b -L $N25CHR_BED ${SAMPLE}${BAM_5M_SUFFIX} > ${SAMPLE}${BAM_5M_SUFFIX}.n25chr.bam
-	    $PRESEQ_TOOL_DIR/bam2mr -o ${SAMPLE}${BAM_5M_SUFFIX}.mr ${SAMPLE}${BAM_5M_SUFFIX}
-	    $PRESEQ_TOOL_DIR/preseq gc_extrap -o ${SAMPLE}.gc_extrap.future_coverage_5M.tsv ${SAMPLE}${BAM_5M_SUFFIX}.mr
-	    rm ${SAMPLE}${BAM_5M_SUFFIX}.n25chr.bam* ${SAMPLE}${BAM_5M_SUFFIX}.n25chr.mr
-	    if [ ! -f ${SAMPLE}.gc_extrap.future_coverage_5M.tsv ]; then
-		echo "PreSeq for 5M encountered a problem and did not complete"
-	    else
-		echo "PreSeq for 5M done"
-	    fi
-	else
-	    echo "Bam is less than 5 million reads, cannot downsample"
-	fi
+#	    $PRESEQ_TOOL_DIR/bam2mr -o ${SAMPLE}${BAM_5M_SUFFIX}.mr ${SAMPLE}${BAM_5M_SUFFIX}
+#	    $PRESEQ_TOOL_DIR/preseq gc_extrap -o ${SAMPLE}.gc_extrap.future_coverage_5M.tsv ${SAMPLE}${BAM_5M_SUFFIX}.mr
+#	    rm ${SAMPLE}${BAM_5M_SUFFIX}.n25chr.bam* ${SAMPLE}${BAM_5M_SUFFIX}.n25chr.mr
+#	    if [ ! -f ${SAMPLE}.gc_extrap.future_coverage_5M.tsv ]; then
+#		echo "PreSeq for 5M encountered a problem and did not complete"
+#	    else
+#		echo "PreSeq for 5M done"
+#	    fi
+#	else
+#	    echo "Bam is less than 5 million reads, cannot downsample"
+#	fi
 
-	echo "preseq stuff: $(date)"
-	if [ $TOTAL_READS -le 5000000 ]; then
+#	echo "preseq stuff: $(date)"
+#	if [ $TOTAL_READS -le 5000000 ]; then
 	    #samtools view -b -L $N25CHR_BED ${RECALIBRATED_BAM} > ${SAMPLE}.bqsr.marked.n25chr.bam
-	    $PRESEQ_TOOL_DIR/bam2mr -o ${SAMPLE}.bqsr.mr ${RECALIBRATED_BAM}
-	    $PRESEQ_TOOL_DIR/preseq gc_extrap -o ${SAMPLE}.gc_extrap.future_coverage.tsv ${SAMPLE}.bqsr.mr
-	    rm ${SAMPLE}.bqsr.mr
-	    if [ ! -f ${SAMPLE}.gc_extrap.future_coverage.tsv ]; then
-		echo "PreSeq encountered a problem and did not complete"
-	    else
-		echo "PreSeq done"
-	    fi
-	else
-	    echo "BAM is larger than 200M reads. Will not compute PreSeq"
-	fi
+#	    $PRESEQ_TOOL_DIR/bam2mr -o ${SAMPLE}.bqsr.mr ${RECALIBRATED_BAM}
+#	    $PRESEQ_TOOL_DIR/preseq gc_extrap -o ${SAMPLE}.gc_extrap.future_coverage.tsv ${SAMPLE}.bqsr.mr
+#	    rm ${SAMPLE}.bqsr.mr
+#	    if [ ! -f ${SAMPLE}.gc_extrap.future_coverage.tsv ]; then
+#		echo "PreSeq encountered a problem and did not complete"
+#	    else
+#		echo "PreSeq done"
+#	    fi
+#	else
+#	    echo "BAM is larger than 200M reads. Will not compute PreSeq"
+#	fi
 
 	#samtools view -b -L $N25CHR_BED ${SAMPLE}${BAM_SUFFIX} > ${SAMPLE}.bqsr.marked.n25chr.bam
 	#echo "Bam restriction to canonical 25 chr region done"
@@ -274,7 +274,7 @@ rm -rf *_temp_qualimap_output
  XGEN_EXOME="${MOSDEPTH_REF_DIR}/xgen-exome-research-panel-targets_grch38_6col_s.bed"
  PROMOTERS="${MOSDEPTH_REF_DIR}/Promoters_GrCh38_s.bed"
  MICROSATELLITES="${MOSDEPTH_REF_DIR}/microsatellite_s.bed"
- CPG_ISLANDS="${MOSDEPTH_REF_DIR}/CPG_Islands_s.bed"
+ CpGI="${MOSDEPTH_REF_DIR}/CPG_Islands_s.bed"
  REPEATS="${MOSDEPTH_REF_DIR}/repeats_grch38_s.bed"
  MOS_RESULTS_DIR=`pwd`/Mosdepth_Results
 
@@ -310,7 +310,7 @@ rm -rf *_temp_qualimap_output
 
  ${MOSDEPTH}/mosdepth -t4 --thresholds 0,1,5,10,15,20,25,30,35,40,50,100,250,500,1000,2500,5000,10000 --by $REPEATS ${MOS_RESULTS_DIR}/${SAMPLE}.repeats ${SAMPLE}.recalibrated_realigned_deduped_sorted.bam
 
- zcat ${MOS_RESULTS_DIR}/${SAMPLE}.repeats thresholds.bed.gz | awk '$23 = $3 - $2' | sed 's/ /\t/g' | cut -f5- | awk '{for(i=1;i<=NF;i++)$i=(a[i]+=$i)}END{print}' | sed 's/ /\t/g' | \
+ zcat ${MOS_RESULTS_DIR}/${SAMPLE}.repeats.thresholds.bed.gz | awk '$23 = $3 - $2' | sed 's/ /\t/g' | cut -f5- | awk '{for(i=1;i<=NF;i++)$i=(a[i]+=$i)}END{print}' | sed 's/ /\t/g' | \
  awk '{$20=$1/$19; print}' | sed 's/ /\t/g' |  awk '{$21=$2/$19; print}' | sed 's/ / \t/g' | awk '{$22=$3/$19; print}' | sed 's/ /\t/g' | awk '{$23=$4/$19; print}' | \
  sed 's/ /\t/g' | awk '{$24=$5/$19; print}' | sed 's/ /\t/g' | awk '{$24=$6/$19; print}' | sed 's/ /\t/g' | awk '{$26=$7/$19; print}' | sed 's/ /\t/g' | \
  awk '{$27=$8/$19; print }' | sed 's/ /\t/g' | awk '{$28=$9/$19; print}' | sed 's/ /\t/g' | awk '{$29=$10/$19; print}' | sed 's/ /\t/g' | awk '{$30=$11/$19; print}' | sed 's/ /\t/g' | awk '{$31=$12/$19; print}' | \

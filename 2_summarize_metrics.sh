@@ -85,7 +85,7 @@ head -n 7 ${DUPLICATION_METRICS_FILENAMES[0]} | tail -n 1 > ${PROJECT}.merged_du
 for i in ${DUPLICATION_METRICS_FILENAMES[@]}; do head -n 8 $i | tail -n 1 >> ${PROJECT}.merged_duplication_metrics.tsv; done
 echo "Merged duplication metrics"
 
-COVERAGE_FILENAMES=( $(ls *.wgs_coverage.tsv) )
+COVERAGE_FILENAMES=$(ls *.wgs_coverage.tsv)
 echo -e "sample\tchrM_proportion" > ${PROJECT}.merged_chrM_proportions.tsv
 for i in ${COVERAGE_FILENAMES[@]}; do
     MAIN_CHR_COUNTS=$(tail -n +2 $i | cut -f 4 | paste -sd+ | bc)
