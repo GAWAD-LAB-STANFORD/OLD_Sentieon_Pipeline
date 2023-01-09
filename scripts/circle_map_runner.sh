@@ -1,10 +1,12 @@
 #!/bin/bash
 #
 #SBATCH --job-name=circle_map
-#SBATCH --cpus-per-task=4
-#SBATCH --nodes=1
 #SBATCH --time=3-00:00:00
 #SBATCH --partition=cgawad
+#SBATCH --nodes=1
+#SBATCH --cpus-per-task=8
+#SBATCH --mem=120G
+
 
 START_TIME=$(date +%s)
 SCRIPT_DIR=$1

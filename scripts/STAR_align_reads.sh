@@ -1,10 +1,12 @@
 #!/bin/bash
 #
 #SBATCH --job-name=STAR_align_reads
-#SBATCH --mem=64G
-#SBATCH --nodes=1
 #SBATCH --time=4-00:00:00
 #SBATCH --partition=cgawad
+#SBATCH --nodes=1
+#SBATCH --cpus-per-task=4
+#SBATCH --mem=60G
+
 
 START_TIME=$(date +%s)
 RESULTS_DIR=$1

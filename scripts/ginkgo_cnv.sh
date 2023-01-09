@@ -1,10 +1,11 @@
 #!/bin/bash
 #
 #SBATCH --job-name=ginkgo_cnv
-#SBATCH --cpus-per-task=1
-#SBATCH --nodes=1
 #SBATCH --time=4-00:00:00
 #SBATCH --partition=cgawad
+#SBATCH --nodes=1
+#SBATCH --cpus-per-task=8
+#SBATCH --mem=120G
 
 START_TIME=$(date +%s)
 GINKGO_DIR="/oak/stanford/groups/cgawad/Sequencing_Analysis_Tools/ginkgo/"

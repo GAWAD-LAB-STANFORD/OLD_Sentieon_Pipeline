@@ -1,10 +1,12 @@
 #!/bin/bash
 #
 #SBATCH --job-name=summarize_metrics
-#SBATCH --cpus-per-task=2
-#SBATCH --nodes=1
 #SBATCH --time=1-00:00:00
 #SBATCH --partition=cgawad
+#SBATCH --nodes=1
+#SBATCH --cpus-per-task=4
+#SBATCH --mem=60G
+
 
 START_TIME=$(date +%s)
 RESULTS_DIR=$1

@@ -78,9 +78,9 @@ cd $RESULTS_DIR
 
 ml gsl/2.3
 ml java/1.8.0_131
-ml R/4.0.2 java biology samtools bedtools gatk bcftools
+ml biology samtools bedtools gatk bcftools
 
-ml biology bwa samtools java
+ml biology bwa samtools
 module load biology sentieon/202112.01
 export SENTIEON_INSTALL_DIR=/share/software/user/restricted/sentieon/202112.01/ #your Sentieon package location
 export SENTIEON_LICENSE=license4.stanford.edu:5443 #your license file location

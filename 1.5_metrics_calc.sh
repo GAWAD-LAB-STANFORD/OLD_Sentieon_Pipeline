@@ -80,7 +80,7 @@ SENTIEON_STATUS=${STD_ERR_OUT_DIR}/${PROJECT}_sentieon_status.txt
 REFERENCE_DIR="/oak/stanford/groups/cgawad/Reference_Files"
 
 N25CHR_INTERVAL_LIST="/oak/stanford/groups/cgawad/Reference_Files/GATK_Resource_Bundle_hg38/Homo_sapiens_assembly38_n25chr.interval_list"
-N25CHR_BED="/oak/stanford/groups/cgawad/Reference_Files/GATK_Resource_Bundle_hg38/Homo_sapiens_assembly38_n25chr_fixed.bed"
+N25CHR_BED="/oak/stanford/groups/cgawad/Reference_Files/GATK_Resource_Bundle_hg38/Homo_sapiens_assembly38_n25chr_fixed2.bed"
 echo "FASTQ_DIR IS "{FASTQ_DIR}
 TOOLS_DIR="/oak/stanford/groups/cgawad/Sequencing_Analysis_Tools"
 QUALIMAP_TOOL="${TOOLS_DIR}/qualimap_v2.2.1/qualimap"
@@ -116,8 +116,8 @@ cd $RESULTS_DIR
 #ml biology bwa samtools java
 
 ml purge
-ml gsl/2.3 R/4.0.2 java/1.8.0_131
-ml biology samtools/1.6 bcftools/1.6 bedtools/2.30.0 gatk/4.1.4.1
+ml gsl/2.3 java/1.8.0_131
+ml biology samtools/1.6 bcftools/1.6 bedtools gatk/4.1.4.1
 module load biology sentieon/202112.01
 
 export SENTIEON_INSTALL_DIR=/share/software/user/restricted/sentieon/202112.01/ #your Sentieon package location
@@ -139,20 +139,20 @@ echo "Read group: $RG"
 	cd ${RESULTS_DIR}
 	ml gsl/2.3
 	echo "### Calculating QC metrics Sample: $SAMPLE ### - START: $(date)" >> $SENTIEON_STATUS
-	if [ $TARGETED -eq 1 ]; then
-	    echo "start Hs metrics: $(date)"
+#	if [ $TARGETED -eq 1 ]; then
+#	    echo "start Hs metrics: $(date)"
 	    gatk --java-options "-XX:+UseParallelGC -XX:ParallelGCThreads=4 -Xmx31G -Xmx31G" CollectHsMetrics \
 		-I ${RECALIBRATED_BAM} -O ${SAMPLE}.hs_metrics.tsv -R $REF_FASTA \
 		-BI $INTERVAL_LIST -TI $INTERVAL_LIST --VALIDATION_STRINGENCY SILENT \
 		--MAX_RECORDS_IN_RAM 3500000
 	    echo "CollectHsMetrics done"
-	else
+#	else
 	    gatk --java-options "-XX:+UseParallelGC -XX:ParallelGCThreads=4 -Xmx31G -Xmx31G" CollectWgsMetrics \
 		-I ${RECALIBRATED_BAM} -O ${SAMPLE}.wgs_metrics.tsv \
 		-R $REF_FASTA --VALIDATION_STRINGENCY SILENT --INTERVALS $INTERVAL_LIST \
 		--MAX_RECORDS_IN_RAM 3500000
 	    echo "CollectWgsMetrics done"
-	fi
+#	fi
 	echo "start CollectBaseDist: $(date)"
 	gatk --java-options "-XX:+UseParallelGC -XX:ParallelGCThreads=4 -Xmx31G -Xmx31G" CollectMultipleMetrics \
 	    -I ${RECALIBRATED_BAM} -O ${SAMPLE}.multiple_metrics --INTERVALS $INTERVAL_LIST \

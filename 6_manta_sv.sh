@@ -1,11 +1,11 @@
 #!/bin/bash
 #
 #SBATCH --job-name=manta_sv
-#SBATCH --cpus-per-task=6
+#SBATCH --cpus-per-task=8
 #SBATCH --nodes=1
 #SBATCH --time=6-23:00:00
 #SBATCH --partition=cgawad
-#SBATCH --mem=90G
+#SBATCH --mem=120G
 
 SAMPLE_STRING=$1
 SAMPLE_ARRAY=( $(echo ${SAMPLE_STRING} | sed 's/:/ /g') )
@@ -17,7 +17,7 @@ FINAL_DIR=$4
 ml purge
 ml system xz/5.2.3
 ml curl/7.54.0
-ml php/7.3.0 gsl/2.3 R/4.0.2 biology bedtools/2.27.1 samtools/1.8 htslib/1.8
+ml php/7.3.0 gsl/2.3 biology bedtools samtools/1.8 htslib/1.8
 ml java/1.8.0_131
 export R_LIBS="/home/groups/cgawad/R_LIBS"
 
@@ -61,7 +61,7 @@ fi
 
 ml purge
 ml system gsl/2.3 poppler/0.47.0
-ml devel php R/4.0.2 biology bedtools/2.30.0 samtools/1.6 gatk/4.1.4.1 bedtools/2.27.1 samtools/1.8 vcftools/0.1.15
+ml devel php biology bedtools samtools/1.6 gatk/4.1.4.1 bedtools samtools/1.8 vcftools/0.1.15
 ml java/1.8.0_131 perl/5.26.0 python/3.6.1
 
 mkdir SigProfiler_Germline_PDFs

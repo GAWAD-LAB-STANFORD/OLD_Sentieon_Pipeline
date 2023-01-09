@@ -1,10 +1,12 @@
 #!/bin/bash
 #
 #SBATCH --job-name=demultiplexer
-#SBATCH --cpus-per-task=2
-#SBATCH --nodes=1
 #SBATCH --time=6:00:00
 #SBATCH --partition=cgawad
+#SBATCH --nodes=1
+#SBATCH --cpus-per-task=8
+#SBATCH --mem=120G
+
 
 START_TIME=$(date +%s)
 while [ "$1" != "" ]; do

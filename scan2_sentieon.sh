@@ -4,8 +4,8 @@
 #SBATCH --time=6-23:00:00
 #SBATCH --partition=cgawad
 #SBATCH --nodes=1
-#SBATCH --cpus-per-task=24
-#SBATCH --mem=350G
+#SBATCH --cpus-per-task=8
+#SBATCH --mem=120G
 
 #resources here may or may not be too much and causing a bug where the job isn't submitted,
 #lower to 16 cpus-per-task and 64G mem if this happens again

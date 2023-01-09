@@ -19,7 +19,7 @@ SAMPLE_SHEET=$8
 
 cd $RESULTS_DIR
 
-ml R/4.0.2 biology samtools/1.8
+ml java/11.0.11 R/4.2.0 biology samtools/1.8
 export R_LIBS="/home/groups/cgawad/R_LIBS"
 
 echo "### Summarizing metrics ### - START: $(date)"
@@ -63,17 +63,26 @@ for i in ${ALIGNMENT_METRICS_FILENAMES[@]}; do
 done | sed 's/ /\t/g' >> ${PROJECT}.merged_alignment_metrics.tsv
 echo "Merged alignment metrics"
 
-if [ $TARGETED -eq 1 ]; then
-    WGS_METRICS_SUFFIX=".hs_metrics.tsv"
-    WGS_METRICS_MERGED="${PROJECT}.merged_hs_metrics.tsv"
-else
+#if [ $TARGETED -eq 1 ]; then
+    HS_METRICS_SUFFIX=".hs_metrics.tsv"
+    HS_METRICS_MERGED="${PROJECT}.merged_hs_metrics.tsv"
+#else
     WGS_METRICS_SUFFIX=".wgs_metrics.tsv"
     WGS_METRICS_MERGED="${PROJECT}.merged_wgs_metrics.tsv"
-fi
+#fi
+
+
 WGS_METRICS_FILENAMES=( $(ls *${WGS_METRICS_SUFFIX}) )
 echo -e sample"\t"$(head -n 7 ${WGS_METRICS_FILENAMES[0]} | tail -n 1) | sed 's/ /\t/g' > $WGS_METRICS_MERGED
 for i in ${WGS_METRICS_FILENAMES[@]}; do echo -e $(echo $i | sed "s/$WGS_METRICS_SUFFIX//")"\t"$(head -n 8 $i | tail -n 1); done | sed 's/ /\t/g' >> $WGS_METRICS_MERGED
 echo "Merged WGS metrics"
+
+
+HS_METRICS_FILENAMES=( $(ls *${HS_METRICS_SUFFIX}) )
+echo -e sample"\t"$(head -n 7 ${HS_METRICS_FILENAMES[0]} | tail -n 1) | sed 's/ /\t/g' > $HS_METRICS_MERGED
+for i in ${HS_METRICS_FILENAMES[@]}; do echo -e $(echo $i | sed "s/$WGS_METRICS_SUFFIX//")"\t"$(head -n 8 $i | tail -n 1); done | sed 's/ /\t/g' >> $HS_METRICS_MERGED
+echo "Merged HS metrics"
+
 
 OXOG_METRICS_FILENAMES=( $(ls *.oxog_metrics.tsv) )
 head -n 7 ${OXOG_METRICS_FILENAMES[0]} | tail -n 1 > ${PROJECT}.merged_oxog_metrics.tsv
@@ -215,17 +224,19 @@ grep -v FIRST_OF_PAIR ${PROJECT}.merged_alignment_metrics.tsv | grep -v SECOND_O
 grep CCG ${PROJECT}.merged_oxog_metrics.tsv | sort -k1 | cut -f11,12,19,20 |  sed '1i OXIDATION_ERROR_RATE\tOXIDATION_Q\tG_REF_OXO_ERROR_RATE\tG_REF_OXO_Q' > ${PROJECT}.oxo.qual
 
 
-if [ $TARGETED -eq 1 ]; then
+#if [ $TARGETED -eq 1 ]; then
 
-	cat ${PROJECT}.merged_hs_metrics.tsv | (sed -u 1q; sort -k1) | cut -f2,3,8,14,35,39,40,42,43,47-58 > ${PROJECT}.cover.qual
+	cat ${PROJECT}.merged_hs_metrics.tsv | (sed -u 1q; sort -k1) | cut -f2,3,8,14,35,39,40,42,43,47-58 > ${PROJECT}.hs.cover.qual
 
-	else
+#	else
 
-	cat ${PROJECT}.merged_wgs_metrics.tsv | (sed -u 1q; sort -k1) | cut -f2-4,8,9,11,15-30 > ${PROJECT}.cover.qual
+	cat ${PROJECT}.merged_wgs_metrics.tsv | (sed -u 1q; sort -k1) | cut -f2-4,8,9,11,15-30 > ${PROJECT}.wgs.cover.qual
 
-fi
+#fi
 
-paste ${PROJECT}.read.qual ${PROJECT}.preseq.qual ${PROJECT}.mito.qual ${PROJECT}.dup.qual ${PROJECT}.cover.qual ${PROJECT}.align.qual ${PROJECT}.oxo.qual > 01.${PROJECT}.data.quality.tsv
+paste ${PROJECT}.read.qual ${PROJECT}.preseq.qual ${PROJECT}.mito.qual ${PROJECT}.dup.qual ${PROJECT}.wgs.cover.qual ${PROJECT}.align.qual ${PROJECT}.oxo.qual > 01.${PROJECT}.wgs.data.quality.tsv
+
+paste ${PROJECT}.read.qual ${PROJECT}.preseq.qual ${PROJECT}.mito.qual ${PROJECT}.dup.qual ${PROJECT}.hs.cover.qual ${PROJECT}.align.qual ${PROJECT}.oxo.qual > 01.${PROJECT}.hs.data.quality.tsv
 
 
 cp $RESULTS_DIRECTORY/RunCompletionStatus.xml `pwd`
@@ -233,8 +244,12 @@ cp $RESULTS_DIRECTORY/RunCompletionStatus.xml `pwd`
 
 if [ -f "RunCompletionStatus.xml" ]; then
 tail -n +4 RunCompletionStatus.xml | sed 's/<//g' | sed 's/>/\t/g' | sed 's/ //g' | cut -f1 -d"/" > RunCompletionStatus.tsv
-cat RunCompletionStatus.tsv 01.${PROJECT}.data.quality.tsv > 01.${PROJECT}.data.run.quality.tsv
-rm 01.${PROJECT}.data.quality.tsv
+
+cat RunCompletionStatus.tsv 01.${PROJECT}.wgs.data.quality.tsv > 01.${PROJECT}.wgs.data.run.quality.tsv
+cat RunCompletionStatus.tsv 01.${PROJECT}.hs.data.quality.tsv > 01.${PROJECT}.hs.data.run.quality.tsv
+
+rm 01.${PROJECT}.wgs.data.quality.tsv
+rm 01.${PROJECT}.hs.data.quality.tsv
 fi
 
 #if [ -f "RunCompletionStatus.xml" ]; then

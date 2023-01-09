@@ -11,7 +11,7 @@
 echo "### Annotating SNPs and Indels ###: $(date)"
 ml purge
 ml gsl/2.3
-ml R/4.0.2 java/1.8.0_131 perl/5.26.0 biology gatk/4.1.4.1 bedtools/2.30.0 samtools/1.8 vcftools/0.1.15
+ml java/1.8.0_131 perl/5.26.0 biology gatk/4.1.4.1 bedtools samtools/1.8 vcftools/0.1.15
 export R_LIBS="/home/groups/cgawad/R_libs"
 ml python/3.6.1 system ghostscript/9.53.2
 ml math py-numpy/1.19.2_py36 py-pandas/1.0.3_py36
