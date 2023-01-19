@@ -141,9 +141,12 @@ echo "Read group: $RG"
 	echo "### Calculating QC metrics Sample: $SAMPLE ### - START: $(date)" >> $SENTIEON_STATUS
 #	if [ $TARGETED -eq 1 ]; then
 #	    echo "start Hs metrics: $(date)"
+
+EXOME_INTERVAL_LIST="${REFERENCE_DIR}/GATK_Resource_Bundle_hg38/xgen-exome-research-panel-targets_grch38_5col.interval_list"
+
 	    gatk --java-options "-XX:+UseParallelGC -XX:ParallelGCThreads=4 -Xmx31G -Xmx31G" CollectHsMetrics \
 		-I ${RECALIBRATED_BAM} -O ${SAMPLE}.hs_metrics.tsv -R $REF_FASTA \
-		-BI $INTERVAL_LIST -TI $INTERVAL_LIST --VALIDATION_STRINGENCY SILENT \
+		-BI $EXOME_INTERVAL_LIST -TI $EXOME_INTERVAL_LIST --VALIDATION_STRINGENCY SILENT \
 		--MAX_RECORDS_IN_RAM 3500000
 	    echo "CollectHsMetrics done"
 #	else

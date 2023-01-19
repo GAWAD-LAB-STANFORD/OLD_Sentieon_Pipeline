@@ -3,9 +3,9 @@
 #SBATCH --job-name=Scan2
 #SBATCH --time=6-23:00:00
 #SBATCH --partition=cgawad
-#SBATCH --cpus-per-task=8
+#SBATCH --cpus-per-task=2
 #SBATCH --nodes=1
-#SBATCH --mem=120G
+#SBATCH --mem=30G
 
 
 START_TIME=$(date +%s)
@@ -137,6 +137,10 @@ while [ "$1" != "" ]; do
 	--step4 ) 	    STEP=4
 			    ;;
 	--step5 )           STEP=5
+			    ;;
+	--step6 ) 	    STEP=6
+			    ;;
+	--step7 )	    STEP=7
 			    ;;
 	--stepJ ) 	    STEP=15
 			    ;;
@@ -354,7 +358,7 @@ if [ $STEP -eq 0 ]; then
 		TEMP_SAMPLES_STRING=$( IFS=$':'; echo "${TEMP_SAMPLE_ARRAY[*]}" )
 		echo "temple string is: ${TEMP_SAMPLES_STRING}"
 		echo "dependencies are: ${DEPENDENCIES[*]}" 
-		
+
 
                  DEPENDENCIES+=( $(sbatch --array=1-${TEMP_JOB_COUNT} --parsable -e ${STD_ERR_OUT_DIR}/%A_mmq1_sentieon_scan2_%x.err -o ${STD_ERR_OUT_DIR}/%A_mmq1_sentieon_scan2_%x.out $PIPELINE_DIR/scan2_germline_call.sh --results-dir $RESULTS_DIR --sample-prefix $SAMPLE_PREFIX --normal-path $NORMAL_BAM_PATH --ref $REF_FASTA --dbsnp $DBSNP_VCF --scan2-results $SCAN2_RESULTS --regions-bed $INTERVAL_LIST --cross_dir $CROSS_SAMPLE_DIR --sample_string $BAM_SAMPLE_STRING --mmq 1 --bam_args echo ${BAM_ARGS}) )
 
@@ -380,7 +384,7 @@ if [ $STEP -eq 0 ]; then
 fi
 
 if [ $STEP -eq 15 ];then
-		
+
 	#RESULTS_DIR=$1
 	#REFERENCE_DIR=$2
 	#REF_FASTA=$3
@@ -388,7 +392,7 @@ if [ $STEP -eq 15 ];then
 	#MMQ=$5
 	FILE=$SCAN2_RESULTS/gatk/hc_raw.mmq60.vcf
 
-	if [ ! -f "$FILE" ]; then	
+	if [ ! -f "$FILE" ]; then
 		DEPENDENCIES+=( $(sbatch --parsable -e ${STD_ERR_OUT_DIR}/%A_mmq1_joint_gt_%x.err -o ${STD_ERR_OUT_DIR}/%A_mmq1_joint_gt_%x.out $PIPELINE_DIR/scan2_joint_genotyping.sh $RESULTS_DIR $REFERENCE_DIR $REF_FASTA $PROJECT 1 $SCAN2_RESULTS) )
 		DEPENDENCIES+=( $(sbatch --parsable -e ${STD_ERR_OUT_DIR}/%A_mmq60_joint_gt_%x.err -o ${STD_ERR_OUT_DIR}/%A_mmq60_joint_gt_%x.out $PIPELINE_DIR/scan2_joint_genotyping.sh $RESULTS_DIR $REFERENCE_DIR $REF_FASTA $PROJECT 60 $SCAN2_RESULTS) )
 	fi
@@ -399,7 +403,7 @@ if [ $STEP -eq 15 ];then
 
         fi
 
-	
+
 fi
 
 if [ $STEP -eq 1 ]; then
@@ -482,7 +486,7 @@ if [ $STEP -eq 1 ]; then
 #--regions-file $INTERVAL_LIST \
 #uncomment after testing mustig rescue
 # --mem={resources.mem}   <---- put this back into the sbatch args if stuff breaks
-DEPENDENCIES=( $(sbatch --time=5-00:00:00 -p cgawad scan2 run --joblimit 95 --snakemake-args " --keep-going --max-status-checks-per-second 0.1" --cluster 'sbatch -p cgawad -c {threads} --mem={resources.mem} -t 7-00:00:00 -o %logdir/slurm-%A.log') )
+DEPENDENCIES=( $(sbatch --time=7-00:00:00 -p cgawad scan2 run --joblimit 95 --snakemake-args " --keep-going --max-status-checks-per-second 0.1" --cluster 'sbatch -p cgawad -c {threads} --mem={resources.mem} -t 7-00:00:00 -o %logdir/slurm-%A.log') )
 	echo dependencies are ${DEPENDENCIES[-1]}
 	DEPENDENCIES="${DEPENDENCIES[-1]}"
 	echo dependencies are ${DEPENDENCIES}
@@ -525,7 +529,8 @@ echo "### Running call_mutations SAMPLE: $SAMPLE_NAME Time: $(date) ###" >> $SCA
 
     cd $SCAN2_RESULTS
 
-
+#changed some core numbers (besides abmodel-n-cores) to hopefully make scan2 run smoother and also use all cores on cluster if posisble, get
+#rid of digest_depth_ncores and genotype_n_cores if this breaks stuff
     scan2 config \
 	--eagle-refpanel "/oak/stanford/groups/cgawad/Reference_Files/GATK_Resource_Bundle_hg38/eagle_1000g_panel" \
 	--eagle-genmap "/oak/stanford/groups/cgawad/Reference_Files/GATK_Resource_Bundle_hg38/genetic_map_hg38_withX.txt.gz" \
@@ -535,6 +540,8 @@ echo "### Running call_mutations SAMPLE: $SAMPLE_NAME Time: $(date) ###" >> $SCA
 	--gatk "gatk3_joint" \
 	--ref $REF_FASTA \
 	--abmodel-n-cores 10 \
+	--digest_depth_n_cores 14 \
+	--genotype_n_cores 14 \
 	--dbsnp $DBSNP_VCF \
 	--bulk-bam $NORMAL_BAM_PATH \
 	--gatk-vcf $GATK_VCF \
@@ -548,7 +555,7 @@ echo "### Running call_mutations SAMPLE: $SAMPLE_NAME Time: $(date) ###" >> $SCA
 #uncomment this after testing mutrescue
 #--mem={resources.mem} <--- put this back in cluster sbatch args if stuff breaks
 #Dr. Luquette recommends maximum possible job limit, but i vaguely remember job limits higher than 95 causing some issues of potential hanging/just taking a really long time to compute and queue up jobs, might be worth trying changing --joblimit to 1000 if want to speed things up
-	DEPENDENCIES=( $(sbatch --time=5-00:00:00 -p cgawad scan2 run --joblimit 10000 --snakemake-args " --keep-going --max-status-checks-per-second 0.1" --cluster 'sbatch -p cgawad -c {threads} --mem={resources.mem} -t 7-00:00:00 -o %logdir/slurm-%A.log') )
+	DEPENDENCIES=( $(sbatch --time=7-00:00:00 -p cgawad scan2 run --joblimit 10000 --snakemake-args " --keep-going --max-status-checks-per-second 0.1" --cluster 'sbatch -p cgawad -c {threads} --mem={resources.mem} -t 7-00:00:00 -o %logdir/slurm-%A.log') )
 #
 #
      echo "Scan2 configured"
@@ -562,6 +569,10 @@ echo "### Running call_mutations SAMPLE: $SAMPLE_NAME Time: $(date) ###" >> $SCA
 	DEPENDENCIES="${DEPENDENCIES[-1]}"
 
 	sbatch --partition=cgawad -e $STD_ERR_OUT_DIR/%A_scan2_step3_%x.err -o $STD_ERR_OUT_DIR/%A_scan2_step3_%x.out --time=5-00:00:00 --dependency=afterany:$( echo "${DEPENDENCIES}" ) --job-name="step3" --wrap "sh $PIPELINE_DIR/2_scan2.sh --step3 ${OPTIONS}"
+
+	###adding a simple if statement to keep attempting to run step2 (call mutations) if a .rda file is not found, this doesn't check for
+	###each sample so still could error even without this but hopefully will solve our silent failure problem
+	 
 
 ### THESE THREE ARGUMENTS MAY NEED TO BE ADDED BACK AFTER TESTING ###
 #--cross-sample-panel $CROSS_SAMPLE_PANEL
@@ -615,7 +626,7 @@ if [ $STEP -eq 3 ];then
 
 	scan2 validate
 #--mem={resources.mem} <--- put this back in cluster sbatch args if stuff breaks
-	DEPENDENCIES+=( $(sbatch --time=5-00:00:00 -p cgawad scan2 rescue --joblimit 20 --snakemake-args " --keep-going --max-status-checks-per-second 0.1" --cluster 'sbatch -p cgawad -c {threads} --mem={resources.mem} -t 7-00:00:00 -o %logdir/slurm-%A.log') )
+	DEPENDENCIES+=( $(sbatch --time=5-00:00:00 -p cgawad scan2 rescue --joblimit 50 --snakemake-args " --keep-going --max-status-checks-per-second 0.1" --cluster 'sbatch -p cgawad -c {threads} --mem={resources.mem} -t 7-00:00:00 -o %logdir/slurm-%A.log') )
 	DEPENDENCIES="${DEPENDENCIES[-1]}"
 	
 	echo options about to be passed in to step4 is ${OPTIONS[*]}
@@ -795,6 +806,10 @@ if [ $STEP -eq 5 ];then
 	## pull out calls with >1 sample called
 	grep -f multiple_cells $MERGED_TSV > 01_clonal_candidates.tsv
 
+
+	mkdir -p $FINAL_DIR/$SCAN2_RESULTS
+	rsync -a $RESULTS_DIR/$SCAN2_RESULTS $FINAL_DIR/$SCAN2_RESULTS
+	
 	pdfunite ./*SigProfiler_Results/SBS96/Suggested_Solution/COSMIC*/*pdf $RESULTS_DIR/01_somatic_signatures.pdf
 	mv 01_somatic_signatures.pdf ..
 	
@@ -806,13 +821,13 @@ if [ $STEP -eq 5 ];then
 	head -n1 *mutburden.tsv | sort | uniq > head
 	cat head all_mutburden.tsv > $results/01_all_mutburden.tsv
 
+	
+	mkdir -p $FINAL_DIR/$SCAN2_RESULTS
+	rsync -a $RESULTS_DIR/$SCAN2_RESULTS $FINAL_DIR/$SCAN2_RESULTS
+
 	cd $RESULTS_DIR
 
 	echo "### Analyzing Scan2 mutational rates and true positives ### - END: $(date)"
-
-	mkdir -p $FINAL_DIR/$SCAN2_RESULTS
-	rsync -av $RESULTS_DIR/$SCAN2_RESULTS $FINAL_DIR/$SCAN2_RESULTS
-
 
 	sbatch --partition=cgawad -e $STD_ERR_OUT_DIR/%A_post_scan2_%x.err -o $STD_ERR_OUT_DIR/%A_post_scan2_%x.out --time=5-00:00:00 --dependency=afterany:$( echo "${DEPENDENCIES}" ) --job-name="step6" --wrap "sh $PIPELINE_DIR/2_scan2.sh --step6 ${OPTIONS}"
 
@@ -820,184 +835,170 @@ if [ $STEP -eq 5 ];then
 fi
 
 
-#if [ $STEP -eq 6 ];then
-#
-#
-#	cd $RESULTS_DIR/$SCAN2_RESULTS
-#	results="${RESULTS_DIR}/${SCAN2_RESULTS}/results"
-#	mkdir -p $results
-#	MERGED_TSV="${results}/all_cells_merged.tsv"
-#	count=0
-#	MERGED_VCF="${results}/all_cells_merged.vcf"
-#	for i in ${BAM_NAMES}; do
-#        #tsv_extract saves the dataframes in the R objects as TSVs
-#                SAMPLE_NAME=${i%.realigned_deduped_sorted.bam}
-#		SAMPLE_DIR="$RESULTS_DIR/$SCAN2_RESULTS/call_mutations/${SAMPLE_NAME}"
-#                RDA="${SAMPLE_DIR}/scan2_object.rda"
-#                SAMPLE_PATH="${SAMPLE_DIR}/${SAMPLE_NAME}"
-#		
-#		cd $SAMPLE_DIR
-#		echo "Running Scan2_tsv_extract.R now"
-#                Rscript ${PIPELINE_DIR}/Scan2_tsv_extract.R $RDA $SAMPLE_PATH
-#		
-#		#get the mutburdens from the R objects
-#                TSV=${SAMPLE_PATH}_scan2.tsv
-#		burden=${SAMPLE_PATH}_mutburden.tsv
-#		mv $burden $results
-#
-#		#change header lines to correct formatting for VCF
-#		sed '0,/chr/{s/chr/CHROM/}' $TSV > temp.tsv
-#		mv temp.tsv $TSV	
-#		sed -i '0,/#CHROM/{s/#CHROM/CHROM/}' $TSV
-#		sed -i "s/pos/POS/" $TSV
-#		sed -i "s/dbsnp/ID/" $TSV
-#		sed -i "s/refnt/REF/" $TSV
-#		sed -i "s/altnt/ALT/" $TSV
-#		sed -i "s/mq/QUAL/" $TSV
-#
-#		#need to add empty columns for FORMAT, INFO and FILTER (the remaining req columns for VCFs)
-#		awk 'BEGIN{ FS=OFS="\t" } {$6 = $6 FS (NR==1? "FORMAT" : "GT:AD:DP:GQ:PL") }1' $TSV > tmp && mv tmp $TSV
-#
-#		awk 'BEGIN{ FS=OFS="\t" } {$6 = $6 FS (NR==1? "INFO" : ";") }1' $TSV > tmp && mv tmp $TSV
-#
-#		awk 'BEGIN{ FS=OFS="\t" } {$6 = $6 FS (NR==1? "FILTER" : ".") }1' $TSV > tmp && mv tmp $TSV
-#
-#		#sed -i '1s/^/<added text> /' $TSV
-#                #Run SigProfiler for single cells
-#		ml purge
-#		DEPENDENCIES+=( $(sbatch -c 2 --mem=32G -p cgawad --time=24:00:00 -e $STD_ERR_OUT_DIR/%A_${SAMPLE_NAME}_sigprofile_%x.err -o $STD_ERR_OUT_DIR/%A_${SAMPLE_NAME}_sigprofile_%x.out ${SCRIPT_DIR}/Scan2_SigProfiler.sh --project "${PROJECT}.tranche_${TRANCHE}" \
-#                        --tsv $TSV \
-#                        --script_dir ${SCRIPT_DIR} --results_dir ${results} --project ${SAMPLE_NAME}) )
-#		#add tsv with sample name in columns to merged tsv (may want to only run annovar on this
-#		#think there's a problem with inserting sample into these columns, change back to 6 if this doesn't work
-#		awk -vsample="$SAMPLE_NAME" 'BEGIN{ FS=OFS="\t" } {$9 = $9 FS (NR==1? "SAMPLE" : sample) }1' $TSV > tmp
-#		if [ $count -eq 0 ]; then
-#			head -n 1 tmp >| $MERGED_TSV 
-#		fi
-#		sed '1d' tmp >> $MERGED_TSV
-#		rm tmp
-#		#now try to convert to vcf
-#		#first insert a hashtag in front of the column names
-#		sed '0,/CHROM/{s/CHROM/#CHROM/}' $TSV > temp.tsv
-#		#mv temp.tsv $TSV
-#		VCF="${TSV%.tsv}.vcf"
-#		#get a header from the original vcf
-#		grep '##' $GATK_VCF > temp
-#		grep -E "" temp.tsv >> temp
-#		mv temp $VCF	
-#		
-#		#sed '0,/CHROM/{s/CHROM/#CHROM/}' $MERGED_TSV > temp.tsv
-#                #mv temp.tsv $MERGED_TSV
-#                MERGED_VCF="${MERGED_TSV%.tsv}.vcf"
-#                
-#
-#
-#		#Now that we have VCF, attempt to make a merged version
-#		#try annotating lol
-#		ml java/1.8.0_131 perl/5.26.0 biology gatk/4.1.4.1 bedtools samtools/1.8 vcftools/0.1.15
-#		ANNOTATED_VCF="${VCF%.vcf}_annotated.vcf"
-#		ANNOTATED_TXT="${SAMPLE_NAME}_scan2_annotated.vcf.hg38_multianno.txt"
-#		echo annotated txt: $ANNOTATED_TXT
-#		echo vcf: $VCF
-#		echo annovar_dir: $ANNOVAR_DIR
-#		echo genomv ver: $GENOME_VERSION
-#		DEPENDENCIES+=( $(sbatch -c 4 -p cgawad --time=24:00:00 --mem=64G -o $STD_ERR_OUT_DIR/%A_annovar_${SAMPLE_NAME}_%x.out -e $STD_ERR_OUT_DIR/%A_annovar_${SAMPLE_NAME}_%x.err --job-name=${SAMPLE_NAME}_annovar --wrap="perl ${ANNOVAR_DIR}/table_annovar.pl $VCF -vcfinput -operation g,f,f,f,f,f,f \
-#	    		${ANNOVAR_DIR}/humandb -buildver $GENOME_VERSION \
-#	    		-out $ANNOTATED_VCF -nastring . -remove -otherinfo \
-#	    		-protocol refGene,avsnp150,dbnsfp35c,clinvar_20190305,cosmic91_coding,cosmic91_noncoding,gnomad211_exome") )
-#
-#		mv $ANNOTATED_TXT $results
-#		echo count is $count
-#		count=$((count + 1))
-#
-#        done
-#	
-#
-#
-#	sbatch --partition=cgawad -e $STD_ERR_OUT_DIR/%A_post_scan2_%x.err -o $STD_ERR_OUT_DIR/%A_post_scan2_%x.out --time=5-00:00:00 --dependency=afterany:$( echo "${DEPENDENCIES}" ) --job-name="step7" --wrap "sh $PIPELINE_DIR/2_scan2.sh --step7 ${OPTIONS}"
-#fi
-#
-#
-#if [ $STEP -eq 7 ];then
-# 	cd $RESULTS_DIR/$SCAN2_RESULTS
-#        results="${RESULTS_DIR}/${SCAN2_RESULTS}/results"
-#        mkdir -p $results
-#        MERGED_TSV="${results}/01_all_cells_merged.tsv"
-#        count=0
-#        MERGED_VCF="${results}/all_cells_merged.vcf"
-#	ml biology bcftools/1.8 samtools/1.8
-#
-#	for i in ${BAM_NAMES}; do
-#		SAMPLE_NAME=${i%.realigned_deduped_sorted.bam}
-#		SAMPLE_DIR="$RESULTS_DIR/$SCAN2_RESULTS/call_mutations/${SAMPLE_NAME}"
-#		RDA="${SAMPLE_DIR}/scan2_object.rda"
-#		#SAMPLE_PATH="${SAMPLE_DIR}/${SAMPLE_NAME}"
-#		ANNOTATED_TXT="${SAMPLE_DIR}/${SAMPLE_NAME}_scan2_annotated.vcf.hg38_multianno.txt"
-#		#want to either grep the lines from the annotated tsv OR merge the vcf files w/e we did in the other script
-#		TSV=${SAMPLE_PATH}_scan2.tsv	
-#		VCF="${TSV%.tsv}.vcf"
-#		ANNOTATED_VCF="${SAMPLE_DIR}/${SAMPLE_NAME}_scan2_annotated.vcf.hg38_multianno.vcf"
-#		if [ $count -eq 0 ]; then
-#			#this method of making the TSV may or may not work if contigs change from having diff ref file
-#			sed -n '1p' $ANNOTATED_TXT | sed -e "s/$/	Sample_Name/" > $MERGED_TSV
-#			tail -n +2 $ANNOTATED_TXT | sed -e "s/$/	${SAMPLE_NAME}/" >> $MERGED_TSV
-#		else
-#			tail -n +2 $ANNOTATED_TXT | sed -e "s/$/	${SAMPLE_NAME}/" >> $MERGED_TSV
-#		fi
-#	        count=$((count + 1))
-#		echo merging annotated files, count is ${count}	
-##		bcftools index $ANNOTATED_VCF
-##        	bgzip -f $ANNOTATED_VCF
-##        	tabix "${ANNOTATED_VCF}.gz"
-##		bcftools index $ANNOTATED_VCF
-#		rsync -a ${ANNOTATED_TXT} $results/
-#	        #grep the lines into a merged tsv file now; vcf merge is not working	
-#	done
-#	cd $results
-##	MERGED_VCF=all_cells_merged_annotated.vcf
-##	MERGED_TSV=all_cells_merged_annotated.tsv
-##	bcftools merge --force-samples -o "$MERGED_VCF" \
-##        	*_scan2_annotated.vcf.hg38_multianno.vcf.gz
-##	grep "^[^##;]" $MERGED_VCF > $MERGED_TSV
-##        sed '0,/#/{s/#//}' $MERGED_TSV > $MERGED_TSV
-#
-#	cd $RESULTS_DIR/$SCAN2_RESULTS/results
-#	
-#	#get the candidates, i think this should pull out clonal and non-clonal correctly 
-#	## find sites with >1 sample called
-#	awk '$105 == "0/1" || $105 == "1/1"' $MERGED_TSV | cut -f1-5 | sort | uniq -c | awk '$1>1' | cut -c9- | sort > multiple_cells
-#	 
-#	## pull out calls with 1 sample called
-#	grep -vf multiple_cells $MERGED_TSV > 01_non_clonal_candidates.tsv
-#
-#	## find sites with >1 sample called
-#	awk '$105 == "0/1" || $105 == "1/1"' $MERGED_TSV | cut -f1-5 | sort | uniq -c | awk '$1>1' | cut -c9- | sort > multiple_cells
-#
-#	## pull out calls with >1 sample called
-#	grep -f multiple_cells $MERGED_TSV > 01_clonal_candidates.tsv
-#
-#	pdfunite ./*SigProfiler_Results/SBS96/Suggested_Solution/COSMIC*/*pdf $RESULTS_DIR/01_somatic_signatures.pdf
-#	mv 01_somatic_signatures.pdf ..
-#	
-#	files=( *mutburden.tsv )
-#	mutburdenfile="${files[${#files[@]}-1]}"
-#	sed -n '1p' $mutburdenfile | sed -e "s/^/Sample_Name	/" > all_mutburden.tsv 
-#	#grep -m1 "" $mutburdenfile > all_mutburden.tsv
-#	ls *mutburden.tsv | parallel 'sed -n "3p" {} | sed "s/^/{}\t/" ' >> all_mutburden.tsv
-#	head -n1 *mutburden.tsv | sort | uniq > head
-#	cat head all_mutburden.tsv > $results/01_all_mutburden.tsv
-#
-#	cd $RESULTS_DIR
-#
-#	echo "### Analyzing Scan2 mutational rates and true positives ### - END: $(date)"
-#
-#	mkdir -p $FINAL_DIR/$SCAN2_RESULTS
-#	rsync -av $RESULTS_DIR/$SCAN2_RESULTS $FINAL_DIR/$SCAN2_RESULTS
-#
-#	echo -e "END: $(date)\nRuntime: $(($(date +%s)-$START_TIME)) seconds"
-#
-#fi
-#
+if [ $STEP -eq 6 ];then
+
+	#doing same thing as above, but including rescued mutations
+	cd $RESULTS_DIR/$SCAN2_RESULTS
+	results="${RESULTS_DIR}/${SCAN2_RESULTS}/results"
+	mkdir -p $results
+	MERGED_TSV="${results}/rescued_all_cells_merged.tsv"
+	count=0
+	MERGED_VCF="${results}/rescued_all_cells_merged.vcf"
+	for i in ${BAM_NAMES}; do
+        #tsv_extract saves the dataframes in the R objects as TSVs
+                SAMPLE_NAME=${i%.realigned_deduped_sorted.bam}
+		SAMPLE_DIR="$RESULTS_DIR/$SCAN2_RESULTS/call_mutations/${SAMPLE_NAME}"
+                RDA="${SAMPLE_DIR}/scan2_object.rda"
+                SAMPLE_PATH="${SAMPLE_DIR}/${SAMPLE_NAME}"
+		
+		cd $SAMPLE_DIR
+
+		#change header lines to correct formatting for VCF
+		sed '0,/chr/{s/chr/CHROM/}' $TSV > temp.tsv
+		mv temp.tsv $TSV	
+		sed -i '0,/#CHROM/{s/#CHROM/CHROM/}' $TSV
+		sed -i "s/pos/POS/" $TSV
+		sed -i "s/dbsnp/ID/" $TSV
+		sed -i "s/refnt/REF/" $TSV
+		sed -i "s/altnt/ALT/" $TSV
+		sed -i "s/mq/QUAL/" $TSV
+
+		#need to add empty columns for FORMAT, INFO and FILTER (the remaining req columns for VCFs)
+		awk 'BEGIN{ FS=OFS="\t" } {$6 = $6 FS (NR==1? "FORMAT" : "GT:AD:DP:GQ:PL") }1' $TSV > tmp && mv tmp $TSV
+
+		awk 'BEGIN{ FS=OFS="\t" } {$6 = $6 FS (NR==1? "INFO" : ";") }1' $TSV > tmp && mv tmp $TSV
+
+		awk 'BEGIN{ FS=OFS="\t" } {$6 = $6 FS (NR==1? "FILTER" : ".") }1' $TSV > tmp && mv tmp $TSV
+
+		#sed -i '1s/^/<added text> /' $TSV
+                #Run SigProfiler for single cells
+		ml purge
+		DEPENDENCIES+=( $(sbatch -c 2 --mem=32G -p cgawad --time=24:00:00 -e $STD_ERR_OUT_DIR/%A_${SAMPLE_NAME}_sigprofile_%x.err -o $STD_ERR_OUT_DIR/%A_${SAMPLE_NAME}_sigprofile_%x.out ${SCRIPT_DIR}/Scan2_SigProfiler.sh --project "${PROJECT}.tranche_${TRANCHE}" \
+                        --tsv $TSV \
+                        --script_dir ${SCRIPT_DIR} --results_dir ${results} --project ${SAMPLE_NAME}) )
+		#add tsv with sample name in columns to merged tsv (may want to only run annovar on this
+		#think there's a problem with inserting sample into these columns, change back to 6 if this doesn't work
+		awk -vsample="$SAMPLE_NAME" 'BEGIN{ FS=OFS="\t" } {$9 = $9 FS (NR==1? "SAMPLE" : sample) }1' $TSV > tmp
+		if [ $count -eq 0 ]; then
+			head -n 1 tmp >| $MERGED_TSV 
+		fi
+		sed '1d' tmp >> $MERGED_TSV
+		rm tmp
+		#now try to convert to vcf
+		#first insert a hashtag in front of the column names
+		sed '0,/CHROM/{s/CHROM/#CHROM/}' $TSV > temp.tsv
+		#mv temp.tsv $TSV
+		VCF="${TSV%.tsv}.vcf"
+		#get a header from the original vcf
+		grep '##' $GATK_VCF > temp
+		grep -E "" temp.tsv >> temp
+		mv temp $VCF	
+		
+		#sed '0,/CHROM/{s/CHROM/#CHROM/}' $MERGED_TSV > temp.tsv
+                #mv temp.tsv $MERGED_TSV
+                MERGED_VCF="${MERGED_TSV%.tsv}.vcf"
+                
+
+
+		#Now that we have VCF, attempt to make a merged version
+		#try annotating lol
+		ml java/1.8.0_131 perl/5.26.0 biology gatk/4.1.4.1 bedtools samtools/1.8 vcftools/0.1.15
+		ANNOTATED_VCF="${VCF%.vcf}_annotated.vcf"
+		ANNOTATED_TXT="${SAMPLE_NAME}_rescued_scan2_annotated.vcf.hg38_multianno.txt"
+		echo annotated txt: $ANNOTATED_TXT
+		echo vcf: $VCF
+		echo annovar_dir: $ANNOVAR_DIR
+		echo genomv ver: $GENOME_VERSION
+		DEPENDENCIES+=( $(sbatch -c 4 -p cgawad --time=24:00:00 --mem=64G -o $STD_ERR_OUT_DIR/%A_annovar_${SAMPLE_NAME}_%x.out -e $STD_ERR_OUT_DIR/%A_annovar_${SAMPLE_NAME}_%x.err --job-name=${SAMPLE_NAME}_annovar --wrap="perl ${ANNOVAR_DIR}/table_annovar.pl $VCF -vcfinput -operation g,f,f,f,f,f,f \
+	    		${ANNOVAR_DIR}/humandb -buildver $GENOME_VERSION \
+	    		-out $ANNOTATED_VCF -nastring . -remove -otherinfo \
+	    		-protocol refGene,avsnp150,dbnsfp35c,clinvar_20190305,cosmic91_coding,cosmic91_noncoding,gnomad211_exome") )
+
+		mv $ANNOTATED_TXT $results
+		echo count is $count
+		count=$((count + 1))
+
+        done
+	
+
+
+	sbatch --partition=cgawad -e $STD_ERR_OUT_DIR/%A_post_scan2_%x.err -o $STD_ERR_OUT_DIR/%A_post_scan2_%x.out --time=5-00:00:00 --dependency=afterany:$( echo "${DEPENDENCIES}" ) --job-name="step7" --wrap "sh $PIPELINE_DIR/2_scan2.sh --step7 ${OPTIONS}"
+fi
+
+
+if [ $STEP -eq 7 ];then
+ 	cd $RESULTS_DIR/$SCAN2_RESULTS
+        results="${RESULTS_DIR}/${SCAN2_RESULTS}/results"
+        mkdir -p $results
+        MERGED_TSV="${results}/01_rescued_all_cells_merged.tsv"
+        count=0
+        MERGED_VCF="${results}/rescued_all_cells_merged.vcf"
+	ml biology bcftools/1.8 samtools/1.8
+
+	for i in ${BAM_NAMES}; do
+		SAMPLE_NAME=${i%.realigned_deduped_sorted.bam}
+		SAMPLE_DIR="$RESULTS_DIR/$SCAN2_RESULTS/call_mutations/${SAMPLE_NAME}"
+		RDA="${SAMPLE_DIR}/scan2_object.rda"
+		#SAMPLE_PATH="${SAMPLE_DIR}/${SAMPLE_NAME}"
+		ANNOTATED_TXT="${SAMPLE_DIR}/${SAMPLE_NAME}_rescued_scan2_annotated.vcf.hg38_multianno.txt"
+		#want to either grep the lines from the annotated tsv OR merge the vcf files w/e we did in the other script
+		TSV=${SAMPLE_PATH}_scan2.tsv	
+		VCF="${TSV%.tsv}.vcf"
+		ANNOTATED_VCF="${SAMPLE_DIR}/${SAMPLE_NAME}_rescued_scan2_annotated.vcf.hg38_multianno.vcf"
+		if [ $count -eq 0 ]; then
+			#this method of making the TSV may or may not work if contigs change from having diff ref file
+			sed -n '1p' $ANNOTATED_TXT | sed -e "s/$/	Sample_Name/" > $MERGED_TSV
+			tail -n +2 $ANNOTATED_TXT | sed -e "s/$/	${SAMPLE_NAME}/" >> $MERGED_TSV
+		else
+			tail -n +2 $ANNOTATED_TXT | sed -e "s/$/	${SAMPLE_NAME}/" >> $MERGED_TSV
+		fi
+	        count=$((count + 1))
+		echo merging annotated files, count is ${count}	
+#		bcftools index $ANNOTATED_VCF
+#        	bgzip -f $ANNOTATED_VCF
+#        	tabix "${ANNOTATED_VCF}.gz"
+#		bcftools index $ANNOTATED_VCF
+		rsync -a ${ANNOTATED_TXT} $results/
+	        #grep the lines into a merged tsv file now; vcf merge is not working	
+	done
+	cd $results
+#	MERGED_VCF=all_cells_merged_annotated.vcf
+#	MERGED_TSV=all_cells_merged_annotated.tsv
+#	bcftools merge --force-samples -o "$MERGED_VCF" \
+#        	*_scan2_annotated.vcf.hg38_multianno.vcf.gz
+#	grep "^[^##;]" $MERGED_VCF > $MERGED_TSV
+#        sed '0,/#/{s/#//}' $MERGED_TSV > $MERGED_TSV
+
+	cd $RESULTS_DIR/$SCAN2_RESULTS/results
+	
+	#get the candidates, i think this should pull out clonal and non-clonal correctly 
+	## find sites with >1 sample called
+	awk '$105 == "0/1" || $105 == "1/1"' $MERGED_TSV | cut -f1-5 | sort | uniq -c | awk '$1>1' | cut -c9- | sort > multiple_cells
+	 
+	## pull out calls with 1 sample called
+	grep -vf multiple_cells $MERGED_TSV > 01_rescued_non_clonal_candidates.tsv
+
+	## find sites with >1 sample called
+	awk '$105 == "0/1" || $105 == "1/1"' $MERGED_TSV | cut -f1-5 | sort | uniq -c | awk '$1>1' | cut -c9- | sort > multiple_cells
+
+	## pull out calls with >1 sample called
+	grep -f multiple_cells $MERGED_TSV > 01_rescued_clonal_candidates.tsv
+	
+	mkdir -p $FINAL_DIR/$SCAN2_RESULTS
+	rsync -a $RESULTS_DIR/$SCAN2_RESULTS $FINAL_DIR/$SCAN2_RESULTS
+
+	pdfunite ./*SigProfiler_Results/SBS96/Suggested_Solution/COSMIC*/*pdf $RESULTS_DIR/01_somatic_signatures.pdf
+	mv 01_somatic_signatures.pdf ..
+	
+
+	mkdir -p $FINAL_DIR/$SCAN2_RESULTS
+	rsync -av $RESULTS_DIR/* $FINAL_DIR
+
+	echo "end of script"
+	#for some reason copying over is not working
+
+fi
+
 #### OLD CODE ####
 
 	#should do a merge of all vcf files after finished annotating and doing sigprofiler, don't really see a problem with doing sigprofiler and annotate iteratively but also no reason can't do it at the end after merging 

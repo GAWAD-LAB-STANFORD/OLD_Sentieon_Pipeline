@@ -80,7 +80,7 @@ echo "Merged WGS metrics"
 
 HS_METRICS_FILENAMES=( $(ls *${HS_METRICS_SUFFIX}) )
 echo -e sample"\t"$(head -n 7 ${HS_METRICS_FILENAMES[0]} | tail -n 1) | sed 's/ /\t/g' > $HS_METRICS_MERGED
-for i in ${HS_METRICS_FILENAMES[@]}; do echo -e $(echo $i | sed "s/$WGS_METRICS_SUFFIX//")"\t"$(head -n 8 $i | tail -n 1); done | sed 's/ /\t/g' >> $HS_METRICS_MERGED
+for i in ${HS_METRICS_FILENAMES[@]}; do echo -e $(echo $i | sed "s/$HS_METRICS_SUFFIX//")"\t"$(head -n 8 $i | tail -n 1); done | sed 's/ /\t/g' >> $HS_METRICS_MERGED
 echo "Merged HS metrics"
 
 

@@ -4,8 +4,8 @@
 #SBATCH --time=6-23:00:00
 #SBATCH --partition=cgawad
 #SBATCH --nodes=1
-#SBATCH --mem=115G
-#SBATCH --cpus-per-task=8
+#SBATCH --mem=60G
+#SBATCH --cpus-per-task=4
 
 RESULTS_DIR=$1
 REFERENCE_DIR=$2

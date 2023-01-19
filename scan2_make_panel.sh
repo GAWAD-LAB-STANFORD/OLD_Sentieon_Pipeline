@@ -3,8 +3,8 @@
 #SBATCH --job-name=Scan2_call_mutations
 #SBATCH --time=6-23:00:00
 #SBATCH --partition=cgawad
-#SBATCH --cpus-per-task=10
-#SBATCH --mem=150G
+#SBATCH --cpus-per-task=4
+#SBATCH --mem=60G
 
 #i have to make this stupid script because I can't think of an easier way to wait to run this until the makepanel is done
 
