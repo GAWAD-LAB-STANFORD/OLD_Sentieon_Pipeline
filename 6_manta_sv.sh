@@ -13,7 +13,7 @@ SAMPLE=${SAMPLE_ARRAY[$(( $SLURM_ARRAY_TASK_ID - 1 ))]}
 REF_FASTA=$2
 RESULTS_DIR=$3
 FINAL_DIR=$4
-
+TARGETED=$5
 ml purge
 ml system xz/5.2.3
 ml curl/7.54.0
@@ -25,39 +25,88 @@ export manta=/oak/stanford/groups/cgawad/Sequencing_Analysis_Tools/manta-1.6.0.c
 
 #this isn't gonna work, gotta do one manta call for somatic, specifying --normalBam and --tumorBam, and one manta call for germline which is the same as what ur doing, can use normal_sample_name to figure out normal one, idk what best method for the others is, may want to do a step 6 instead and pass bams in yeah i think that works better
 
+#99% sure manta sv calls are just overwriting
+
 cd $RESULTS_DIR
 
-if [ -z $NORMAL_SAMPLE_NAME]; then
-	#ls "*.recalibrated_realigned_deduped_sorted.bam" | sed 's/^/--bam /' | tr '\n' ' ' | sed 's/ *$//' > bam_list
+if [ $TARGETED -eq 0 ]; then
+	##Run without exome option if not targeted
+	if [ -z $NORMAL_SAMPLE_NAME ]; then
+		#ls "*.recalibrated_realigned_deduped_sorted.bam" | sed 's/^/--bam /' | tr '\n' ' ' | sed 's/ *$//' > bam_list
 
-	input=$SAMPLE
-	echo BAMs = ${input}
-	echo running manta
-	$manta/configManta.py --bam $input --referenceFasta $REF_FASTA --runDir $RESULTS_DIR --callRegions $manta/regions.bed.gz --outputContig
-	./runWorkflow.py
-	echo manta finished running
-	mv results Manta_SV_Calls
-	echo cleaning up and copying back files to oak
-elif [[ ${SAMPLE} == ${NORMAL_SAMPLE_NAME}"*" ]]; then
-	input="${RESULTS_DIR}${SAMPLE}"
-        echo BAMs = ${input}
-        echo running manta
-        $manta/configManta.py --bam $input --referenceFasta $REF_FASTA --runDir $RESULTS_DIR --callRegions $manta/regions.bed.gz --outputContig
-        ./runWorkflow.py
-        echo manta finished running
-        mv results Manta_SV_Calls
-        echo cleaning up and copying back files to oak
-else
-	tumorBam="${RESULTS_DIR}${SAMPLE}"
-	normalBam="${RESULTS_DIR}${NORMAL_SAMPLE_NAME}.realigned_deduped_sorted.bam"
-	$manta/configManta.py  \
---normalBam $normalBam \
---tumorBam $tumorBam \
---referenceFasta $REF_FASTA \
---runDir $RESULTS_DIR \
---callRegions $manta/regions.bed.gz
+		input=$SAMPLE
+		echo BAMs = ${input}
+		echo running manta
+		$manta/configManta.py --bam $input --referenceFasta $REF_FASTA --runDir $RESULTS_DIR --callRegions $manta/regions.bed.gz --outputContig
+		./runWorkflow.py
+		echo manta finished running
+		mv Manta_SV_Calls ${SAMPLE%.realigned_deduped_sorted.bam}_Manta_SV_Calls
+		mv results ${SAMPLE%.realigned_deduped_sorted.bam}_Manta_SV_Calls
+		echo cleaning up and copying back files to oak
+	elif [[ ${SAMPLE} == ${NORMAL_SAMPLE_NAME}"*" ]]; then
+		input="${RESULTS_DIR}${SAMPLE}"
+		echo BAMs = ${input}
+		echo running manta
+		$manta/configManta.py --bam $input --referenceFasta $REF_FASTA --runDir $RESULTS_DIR --callRegions $manta/regions.bed.gz --outputContig
+		./runWorkflow.py
+		echo manta finished running
+		mv Manta_SV_Calls ${NORMAL_SAMPLE_NAME}_Manta_SV_Calls
+		mv results ${NORMAL_SAMPLE_NAME}_Manta_SV_Calls
+		echo cleaning up and copying back files to oak
+	else
+		tumorBam="${RESULTS_DIR}${SAMPLE}"
+		normalBam="${RESULTS_DIR}${NORMAL_SAMPLE_NAME}.realigned_deduped_sorted.bam"
+		$manta/configManta.py  \
+	--normalBam $normalBam \
+	--tumorBam $tumorBam \
+	--referenceFasta $REF_FASTA \
+	--runDir $RESULTS_DIR \
+	--callRegions $manta/regions.bed.gz
+	fi
+	else
+	#Run manta with exome option if TARGETED was specified	
+	if [ -z $NORMAL_SAMPLE_NAME]; then
+		#ls "*.recalibrated_realigned_deduped_sorted.bam" | sed 's/^/--bam /' | tr '\n' ' ' | sed 's/ *$//' > bam_list
 
+		input=$SAMPLE
+		echo BAMs = ${input}
+		echo running manta
+		$manta/configManta.py --bam $input --referenceFasta $REF_FASTA --runDir $RESULTS_DIR --callRegions $manta/regions.bed.gz --outputContig
+		./runWorkflow.py
+		echo manta finished running
+		mv Manta_SV_Calls ${SAMPLE%.realigned_deduped_sorted.bam}_Manta_SV_Calls
+		mv results ${SAMPLE%.realigned_deduped_sorted.bam}_Manta_SV_Calls
+		echo cleaning up and copying back files to oak
+	elif [[ ${SAMPLE} == ${NORMAL_SAMPLE_NAME}"*" ]]; then
+		input="${RESULTS_DIR}${SAMPLE}"
+		echo BAMs = ${input}
+		echo running manta
+		$manta/configManta.py --bam $input --referenceFasta $REF_FASTA --runDir $RESULTS_DIR --callRegions $manta/regions.bed.gz --outputContig
+		./runWorkflow.py
+		echo manta finished running
+		mv Manta_SV_Calls ${NORMAL_SAMPLE_NAME}_Manta_SV_Calls
+		mv results ${NORMAL_SAMPLE_NAME}_Manta_SV_Calls
+		echo cleaning up and copying back files to oak
+	else
+		tumorBam="${RESULTS_DIR}${SAMPLE}"
+		normalBam="${RESULTS_DIR}${NORMAL_SAMPLE_NAME}.realigned_deduped_sorted.bam"
+		$manta/configManta.py  \
+	--normalBam $normalBam \
+	--tumorBam $tumorBam \
+	--referenceFasta $REF_FASTA \
+	--runDir $RESULTS_DIR \
+	--exome \
+	--callRegions $manta/regions.bed.gz
+	fi
 fi
+mv Manta_SV_Calls ${SAMPLE%.realigned_deduped_sorted.bam}_Manta_SV_Calls
+
+#should put all the folders into one folder after, then figure out a way to quickly visualize or otherwise determine what samples
+#share SVs
+#may need to add another step just to do this
+
+mkdir -p Manta_SV_calls_all
+mv *_Manta_SV_Calls Manta_SV_calls_all/ 
 
 ml purge
 ml system gsl/2.3 poppler/0.47.0

@@ -252,14 +252,15 @@ echo "### Recalculate VAF ###"
 export PATH=${PYTHON_LIBS}:$PATH
 export PYTHONPATH=${PYTHON_LIBS_SITE_PACKAGES}:$PYTHONPATH
 
-python3 ${SCRIPT_DIR}/split_add_VAF.py \
-    -i ${RESULTS_DIR}/${SNP_EXTRACT}.${ANNOVAR_GENOME_VERSION}_multianno.tsv \
-    -o ${RESULTS_DIR}/${SNP_EXTRACT}.${ANNOVAR_GENOME_VERSION}_multianno.final.tsv
-
-python3 ${SCRIPT_DIR}/split_add_VAF.py \
-    -i ${RESULTS_DIR}/${INDEL_EXTRACT}.${ANNOVAR_GENOME_VERSION}_multianno.tsv \
-    -o ${RESULTS_DIR}/${INDEL_EXTRACT}.${ANNOVAR_GENOME_VERSION}_multianno.final.tsv
-
+## this was a workaround to calculate the VAF we wanted in the old script, leaving it in for posterity but prob not exactly what you want now
+#python3 ${SCRIPT_DIR}/split_add_VAF.py \
+#    -i ${RESULTS_DIR}/${SNP_EXTRACT}.${ANNOVAR_GENOME_VERSION}_multianno.tsv \
+#    -o ${RESULTS_DIR}/${SNP_EXTRACT}.${ANNOVAR_GENOME_VERSION}_multianno.final.tsv
+#
+#python3 ${SCRIPT_DIR}/split_add_VAF.py \
+#    -i ${RESULTS_DIR}/${INDEL_EXTRACT}.${ANNOVAR_GENOME_VERSION}_multianno.tsv \
+#    -o ${RESULTS_DIR}/${INDEL_EXTRACT}.${ANNOVAR_GENOME_VERSION}_multianno.final.tsv
+#
 rm ${SNP_EXTRACT}.${ANNOVAR_GENOME_VERSION}_multianno.temp.tsv
 rm ${INDEL_EXTRACT}.${ANNOVAR_GENOME_VERSION}_multianno.temp.tsv
 echo "### Recalculate VAF ###"
@@ -357,6 +358,23 @@ grep -f final_sites *_joint_germline_merged_extract_snp.hg38_multianno.tsv | gre
 ## add back header
 head -n1 *_joint_germline_merged_extract_snp.hg38_multianno.tsv > header
 cat header final_clonal_somatic_calls_pre.tsv >  01_final_clonal_somatic_calls.tsv
+
+sbatch -c 2 --mem=32G -p cgawad --time=24:00:00 -e $STD_ERR_OUT_DIR/%A_${SAMPLE_NAME}_sigprofile_%x.err -o $STD_ERR_OUT_DIR/%A_${SAMPLE_NAME}_sigprofile_%x.out ${SCRIPT_DIR}/SigProfiler.sh --tsv 01_final_clonal_somatic_calls.tsv --project "${PROJECT}.tranche_${TRANCHE}"
+
+## generate a file with all MUTECT calls but quality filtered such that user can look at and compare potential germline calls
+awk '$62 > 40' *_joint_germline_merged_extract_snp.hg38_multianno.tsv > temp_mq40.tsv
+awk '$33 > 0' temp_mq40.tsv > 01_all_mutect_germline_included.tsv
+
+rm temp_mq40.tsv
+
+mkdir -p mutation_calls/
+mv *multianno* mutation_calls/
+mv *vqsr.vcf* mutation_calls/
+mv *.g.vcf* mutation_calls/
+mv candidates* mutation_calls/
+mv final_sites* mutation_calls/
+mv all_variants* mutation_calls/
+mv *calls_pre* mutation_calls/
 
 rm *bed
 rm *.g.vcf.gz*

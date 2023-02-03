@@ -4,8 +4,8 @@
 #SBATCH --time=6-00:00:00
 #SBATCH --partition=cgawad
 #SBATCH --nodes=1
-#SBATCH --cpus-per-task=8
-#SBATCH --mem=120G
+#SBATCH --cpus-per-task=12
+#SBATCH --mem=180G
 
 START_TIME=$(date +%s)
 TOOLS_DIR="/oak/stanford/groups/cgawad/Sequencing_Analysis_Tools/"

@@ -4,15 +4,15 @@
 #SBATCH --time=6-23:00:00
 #SBATCH --partition=cgawad
 #SBATCH --nodes=1
-#SBATCH --cpus-per-task=4
-#SBATCH --mem=60G
+#SBATCH --cpus-per-task=12
+#SBATCH --mem=180G
 
 #resources here may or may not be too much and causing a bug where the job isn't submitted,
 #lower to 16 cpus-per-task and 64G mem if this happens again
 
 while [ "$1" != "" ]; do
     case $1 in
-        
+
         --results-dir )     shift
                             RESULTS_DIR=$1
                             ;;

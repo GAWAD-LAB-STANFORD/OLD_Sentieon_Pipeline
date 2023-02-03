@@ -3,9 +3,9 @@
 #SBATCH --job-name=Scan2
 #SBATCH --time=6-23:00:00
 #SBATCH --partition=cgawad
-#SBATCH --cpus-per-task=2
+#SBATCH --cpus-per-task=4
 #SBATCH --nodes=1
-#SBATCH --mem=30G
+#SBATCH --mem=60G
 
 
 START_TIME=$(date +%s)
@@ -184,8 +184,9 @@ OPTIONS="${OPTIONS} --annovar_dir $ANNOVAR_DIR"
 
 PIPELINE_DIR="/oak/stanford/groups/cgawad/Scripts/Sentieon_Pipeline"
 
-if [ $TARGETED -eq 0 ];then
-	INTERVAL_LIST=$TARGETS_BED
+if [ $TARGETED -eq 1 ];then
+	INTERVAL_LIST=$INTERVAL_LIST
+	REGIONS_BED=$TARGETS_BED
 fi
 
 SAMPLE_ARRAY=( $(echo ${SAMPLE_STRING} | sed 's/:/ /g') ) 
@@ -532,6 +533,7 @@ echo "### Running call_mutations SAMPLE: $SAMPLE_NAME Time: $(date) ###" >> $SCA
 #changed some core numbers (besides abmodel-n-cores) to hopefully make scan2 run smoother and also use all cores on cluster if posisble, get
 #rid of digest_depth_ncores and genotype_n_cores if this breaks stuff
     scan2 config \
+	--analysis call_mutations 
 	--eagle-refpanel "/oak/stanford/groups/cgawad/Reference_Files/GATK_Resource_Bundle_hg38/eagle_1000g_panel" \
 	--eagle-genmap "/oak/stanford/groups/cgawad/Reference_Files/GATK_Resource_Bundle_hg38/genetic_map_hg38_withX.txt.gz" \
 	--verbose \
@@ -618,6 +620,7 @@ if [ $STEP -eq 3 ];then
 	echo $SCAN2_RESCUE_ARGS
 
 	cd $SCAN2_RESULTS
+	
 	scan2 config \
 		--verbose \
 		--analysis rescue \
@@ -625,6 +628,7 @@ if [ $STEP -eq 3 ];then
 		${SCAN2_RESCUE_ARGS}
 
 	scan2 validate
+
 #--mem={resources.mem} <--- put this back in cluster sbatch args if stuff breaks
 	DEPENDENCIES+=( $(sbatch --time=5-00:00:00 -p cgawad scan2 rescue --joblimit 50 --snakemake-args " --keep-going --max-status-checks-per-second 0.1" --cluster 'sbatch -p cgawad -c {threads} --mem={resources.mem} -t 7-00:00:00 -o %logdir/slurm-%A.log') )
 	DEPENDENCIES="${DEPENDENCIES[-1]}"
@@ -742,7 +746,8 @@ if [ $STEP -eq 4 ];then
 
         done
 	
-
+	mkdir -p $FINAL_DIR/$SCAN2_RESULTS
+        rsync -a $RESULTS_DIR/$SCAN2_RESULTS $FINAL_DIR/
 
 	sbatch --partition=cgawad -e $STD_ERR_OUT_DIR/%A_post_scan2_%x.err -o $STD_ERR_OUT_DIR/%A_post_scan2_%x.out --time=5-00:00:00 --dependency=afterany:$( echo "${DEPENDENCIES}" ) --job-name="step5" --wrap "sh $PIPELINE_DIR/2_scan2.sh --step5 ${OPTIONS}"
 fi
