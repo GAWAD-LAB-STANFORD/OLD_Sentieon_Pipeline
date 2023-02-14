@@ -62,6 +62,12 @@ SAMPLE=${SAMPLE_ARRAY[$(( $SLURM_ARRAY_TASK_ID - 1 ))]}
 SAMPLE=${SAMPLE%$R1_SUFFIX}
 SAMPLE_NAME=${SAMPLE}
 
+#second check if fastq was undetermined, don't bother trying to align as a BAM
+
+if [ ${SAMPLE_NAME} == "*Undetermined*" ]; then
+    exit
+fi
+
 echo "TASK_ID is $SLURM_ARRAY_TASK_ID"
 echo "SAMPLE about to be worked on is $SAMPLE"
 

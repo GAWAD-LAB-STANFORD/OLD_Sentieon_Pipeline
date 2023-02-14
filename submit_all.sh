@@ -537,7 +537,7 @@ if [ $STEP -eq 15 ]; then
 	    echo -e "\nsbatch --parsable -e $STD_ERR_OUT_DIR/%A_%x.err -o $STD_ERR_OUT_DIR/%A_%x.out \
 		--array=1-${TEMP_JOB_COUNT} ${PIPELINE_DIR}/1.5_metrics calc.sh \
 		$RESULTS_DIR $SKIP_TRIMMOMATIC $SCRIPT_DIR $TOOLS_DIR $R1_SUFFIX $R2_SUFFIX $REF_FASTA $NUMBER_THREADS $TEMP_SAMPLES_STRING $DBSNP_VCF" >> $PIPELINE_STATUS
-	    DEPENDENCIES+=( $(sbatch --parsable -e $STD_ERR_OUT_DIR/%A_%a.err -o $STD_ERR_OUT_DIR/%A_%a.out \
+	    DEPENDENCIES+=( $(sbatch --parsable -e $STD_ERR_OUT_DIR/%A_calc_metrics_%a.err -o $STD_ERR_OUT_DIR/%A_calc_metrics_%a.out \
 		--array=1-${TEMP_JOB_COUNT} -p cgawad ${PIPELINE_DIR}/1.5_metrics_calc.sh \
 		--results_dir $RESULTS_DIR --skip_trimmomatic $SKIP_TRIMMOMATIC --script_dir $SCRIPT_DIR --tools_dir $TOOLS_DIR --r1_suffix $R1_SUFFIX --r2_suffix $R2_SUFFIX --ref_fasta $REF_FASTA --number_threads $NUMBER_THREADS --sample_string $TEMP_SAMPLES_STRING --fastq_dir $FASTQ_DIR --dbSNP $DBSNP_VCF --project $PROJECT --skip_bam $SKIP_BAM --targeted $TARGETED --std_err_out_dir $STD_ERR_OUT_DIR --targets_bed $TARGETS_BED --interval_list $INTERVAL_LIST) )
 

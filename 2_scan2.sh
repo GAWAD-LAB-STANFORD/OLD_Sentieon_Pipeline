@@ -255,7 +255,7 @@ NORMAL_BAM_PATH="${RESULTS_DIR}/${NORMAL_SAMPLE_NAME}.realigned_deduped_sorted.b
 
 echo "normal sample is ${NORMAL_BAM_PATH}"
 
-SC_BAMS=$(find $RESULTS_DIR -maxdepth 1 -name "${SAMPLE_PREFIX}*.realigned_deduped_sorted.bam" ! -name "${NORMAL_BAM_PATH}")
+SC_BAMS=$(find $RESULTS_DIR -maxdepth 1 -name "${SAMPLE_PREFIX}*.realigned_deduped_sorted.bam" -not -name "${NORMAL_BAM_PATH}")
 
 echo "sc-bams is ${SC_BAMS}"
 
@@ -270,7 +270,7 @@ done
 echo $SCAN2_BAM_ARGS
 
 #need to call variants from another donor to do proper indel calling
-CROSS_BAMS=$(find $CROSS_SAMPLE_DIR -maxdepth 1 -name "*.bam" ! -name "*bulk*")
+CROSS_BAMS=$(find $CROSS_SAMPLE_DIR -maxdepth 1 -name "*.bam" -not -name "*bulk*")
 
 echo "cross_bams is ${CROSS_BAMS}"
 
@@ -293,7 +293,7 @@ BAM_ARGS=${BAM_ARGS}
 TEMP=$(echo ${BAM_ARGS} | sed 's/ -i /:/g')
 BAM_SAMPLE_STRING=$(echo ${TEMP} | sed 's/-i //')
 
-BAM_NAMES=$(find $RESULTS_DIR -maxdepth 1 -name "${SAMPLE_PREFIX}*.realigned_deduped_sorted.bam" ! -name "${NORMAL_SAMPLE_NAME}*" -exec basename {} \;)
+BAM_NAMES=$(find $RESULTS_DIR -maxdepth 1 -name "${SAMPLE_PREFIX}*.realigned_deduped_sorted.bam" -not -name "${NORMAL_SAMPLE_NAME}*" -exec basename {} \;)
 
 
 echo "### Running Scan2 SAMPLE: $PROJECT  ### - START: $(date)" >> $SCAN2_STATUS
@@ -415,7 +415,7 @@ if [ $STEP -eq 1 ]; then
 
 	#making the metadata.csv
 
-	BAM_NAMES=$(find $RESULTS_DIR -maxdepth 1 -name "${SAMPLE_PREFIX}*.realigned_deduped_sorted.bam" ! -name "${NORMAL_SAMPLE_NAME}*" -exec basename {} \;)
+	BAM_NAMES=$(find $RESULTS_DIR -maxdepth 1 -name "${SAMPLE_PREFIX}*.realigned_deduped_sorted.bam" -not -name "${NORMAL_SAMPLE_NAME}*" -exec basename {} \;)
 
 	cd $SCAN2_RESULTS
 
@@ -436,7 +436,7 @@ if [ $STEP -eq 1 ]; then
 
 	#get cross samples for panel, note that they need the correct naming convention or things will be wonky
 	#will need to change this to not have specific name after testing, dep on what dr. gawad wants can just change this to use 1 cross sample and 1 bulk 
-	CROSS_BAM_NAMES=$(find $CROSS_SAMPLE_DIR -maxdepth 1 -name "*.bam" ! -name "*bulk*" -exec basename {} \;)
+	CROSS_BAM_NAMES=$(find $CROSS_SAMPLE_DIR -maxdepth 1 -name "*.bam" -not -name "*bulk*" -exec basename {} \;)
 
 	for i in ${CROSS_BAM_NAMES}; do
 		echo "d2,${i%.bqsr.marked.bam},SC" >> cross.csv
@@ -444,7 +444,7 @@ if [ $STEP -eq 1 ]; then
 
 	grep -vwE "bulk" cross.csv >> metadata.csv
 
-	bulk=$(find $CROSS_SAMPLE_DIR -maxdepth 1 -name "bulk*.bam" ! -exec basename {} \;)
+	bulk=$(find $CROSS_SAMPLE_DIR -maxdepth 1 -name "bulk*.bam" -exec basename {} \;)
 
 	echo "d2,${bulk%.bqsr.marked.bam},bulk" >> metadata.csv
 
@@ -603,7 +603,7 @@ echo "### Analyzing Scan2 mutational rates and true positives ### - START: $(dat
 
 if [ $STEP -eq 3 ];then
 
-	BAM_NAMES=$(find $RESULTS_DIR -maxdepth 1 -name "${SAMPLE_PREFIX}*.realigned_deduped_sorted.bam" ! -name "${NORMAL_SAMPLE_NAME}*" -exec basename {} \;)
+	BAM_NAMES=$(find $RESULTS_DIR -maxdepth 1 -name "${SAMPLE_PREFIX}*.realigned_deduped_sorted.bam" -not -name "${NORMAL_SAMPLE_NAME}*" -exec basename {} \;)
 
 	SCAN2_RESCUE_ARGS=""
 

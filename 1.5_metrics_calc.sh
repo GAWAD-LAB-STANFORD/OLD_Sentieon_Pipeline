@@ -144,34 +144,7 @@ echo "Read group: $RG"
 
 EXOME_INTERVAL_LIST="${REFERENCE_DIR}/GATK_Resource_Bundle_hg38/xgen-exome-research-panel-targets_grch38_5col.interval_list"
 
-	    gatk --java-options "-XX:+UseParallelGC -XX:ParallelGCThreads=4 -Xmx31G -Xmx31G" CollectHsMetrics \
-		-I ${RECALIBRATED_BAM} -O ${SAMPLE}.hs_metrics.tsv -R $REF_FASTA \
-		-BI $EXOME_INTERVAL_LIST -TI $EXOME_INTERVAL_LIST --VALIDATION_STRINGENCY SILENT \
-		--MAX_RECORDS_IN_RAM 3500000
-	    echo "CollectHsMetrics done"
-#	else
-	    gatk --java-options "-XX:+UseParallelGC -XX:ParallelGCThreads=4 -Xmx31G -Xmx31G" CollectWgsMetrics \
-		-I ${RECALIBRATED_BAM} -O ${SAMPLE}.wgs_metrics.tsv \
-		-R $REF_FASTA --VALIDATION_STRINGENCY SILENT --INTERVALS $INTERVAL_LIST \
-		--MAX_RECORDS_IN_RAM 3500000
-	    echo "CollectWgsMetrics done"
-#	fi
-	echo "start CollectBaseDist: $(date)"
-	gatk --java-options "-XX:+UseParallelGC -XX:ParallelGCThreads=4 -Xmx31G -Xmx31G" CollectMultipleMetrics \
-	    -I ${RECALIBRATED_BAM} -O ${SAMPLE}.multiple_metrics --INTERVALS $INTERVAL_LIST \
-	    -R $REF_FASTA --VALIDATION_STRINGENCY SILENT --PROGRAM CollectAlignmentSummaryMetrics \
-	    --PROGRAM CollectBaseDistributionByCycle --PROGRAM CollectInsertSizeMetrics --PROGRAM MeanQualityByCycle \
-	    --PROGRAM QualityScoreDistribution --PROGRAM CollectGcBiasMetrics --FILE_EXTENSION .tsv \
-	    --MAX_RECORDS_IN_RAM 3500000
-	echo "CollectMultipleMetrics done"
-	echo "start CollectOxoGMetrics: $(date)"
-	gatk --java-options "-XX:+UseParallelGC -XX:ParallelGCThreads=4 -Xmx31G -Xmx31G" CollectOxoGMetrics \
-	    -I ${RECALIBRATED_BAM} -O ${SAMPLE}.oxog_metrics.tsv -R $REF_FASTA \
-	    --VALIDATION_STRINGENCY SILENT --INTERVALS $INTERVAL_LIST \
-	    --MAX_RECORDS_IN_RAM 3500000
-	echo "CollectOxoGMetrics done"
-
-	# cat <(samtools view -SH ${SAMPLE}${BAM_SUFFIX}) <(samtools view -S ${SAMPLE}${BAM_SUFFIX} | shuf -n 5000000) | samtools view -b - > ${SAMPLE}${BAM_5M_SUFFIX}
+# cat <(samtools view -SH ${SAMPLE}${BAM_SUFFIX}) <(samtools view -S ${SAMPLE}${BAM_SUFFIX} | shuf -n 5000000) | samtools view -b - > ${SAMPLE}${BAM_5M_SUFFIX}
 #	BAM_5M_SUFFIX=$(echo $BAM_SUFFIX | sed "s/.bam/.5M.bam/")
 #	TOTAL_READS=$(samtools view -c ${RECALIBRATED_BAM})
 #	FRACTION=$(awk -v y="$TOTAL_READS" 'BEGIN {printf "%3f", 5000000 / y}')
@@ -222,6 +195,37 @@ EXOME_INTERVAL_LIST="${REFERENCE_DIR}/GATK_Resource_Bundle_hg38/xgen-exome-resea
 	echo -e "chr\tstart\tend\tcovered_features\tcovered_bases\tbed_length\tbreadth_coverage_fraction" > ${SAMPLE}.wgs_coverage.tsv
 	bedtools coverage -g $REF_GENOME -sorted -a $N25CHR_BED -b ${SAMPLE}.bqsr.marked.n25chr.bed >> ${SAMPLE}.wgs_coverage.tsv
 	echo "Coverage done"
+
+
+
+	    gatk --java-options "-XX:+UseParallelGC -XX:ParallelGCThreads=4 -Xmx31G -Xmx31G" CollectHsMetrics \
+		-I ${RECALIBRATED_BAM} -O ${SAMPLE}.hs_metrics.tsv -R $REF_FASTA \
+		-BI $EXOME_INTERVAL_LIST -TI $EXOME_INTERVAL_LIST --VALIDATION_STRINGENCY SILENT \
+		--MAX_RECORDS_IN_RAM 3500000
+	    echo "CollectHsMetrics done"
+#	else
+	    gatk --java-options "-XX:+UseParallelGC -XX:ParallelGCThreads=4 -Xmx31G -Xmx31G" CollectWgsMetrics \
+		-I ${RECALIBRATED_BAM} -O ${SAMPLE}.wgs_metrics.tsv \
+		-R $REF_FASTA --VALIDATION_STRINGENCY SILENT --INTERVALS $INTERVAL_LIST \
+		--MAX_RECORDS_IN_RAM 3500000
+	    echo "CollectWgsMetrics done"
+#	fi
+	echo "start CollectBaseDist: $(date)"
+	gatk --java-options "-XX:+UseParallelGC -XX:ParallelGCThreads=4 -Xmx31G -Xmx31G" CollectMultipleMetrics \
+	    -I ${RECALIBRATED_BAM} -O ${SAMPLE}.multiple_metrics --INTERVALS $INTERVAL_LIST \
+	    -R $REF_FASTA --VALIDATION_STRINGENCY SILENT --PROGRAM CollectAlignmentSummaryMetrics \
+	    --PROGRAM CollectBaseDistributionByCycle --PROGRAM CollectInsertSizeMetrics --PROGRAM MeanQualityByCycle \
+	    --PROGRAM QualityScoreDistribution --PROGRAM CollectGcBiasMetrics --FILE_EXTENSION .tsv \
+	    --MAX_RECORDS_IN_RAM 3500000
+	echo "CollectMultipleMetrics done"
+	echo "start CollectOxoGMetrics: $(date)"
+	gatk --java-options "-XX:+UseParallelGC -XX:ParallelGCThreads=4 -Xmx31G -Xmx31G" CollectOxoGMetrics \
+	    -I ${RECALIBRATED_BAM} -O ${SAMPLE}.oxog_metrics.tsv -R $REF_FASTA \
+	    --VALIDATION_STRINGENCY SILENT --INTERVALS $INTERVAL_LIST \
+	    --MAX_RECORDS_IN_RAM 3500000
+	echo "CollectOxoGMetrics done"
+
+	
 
 	if [ $TARGETED -eq 1 ]; then
 	    if [ -f ${SAMPLE}${BAM_5M_SUFFIX} ]; then
