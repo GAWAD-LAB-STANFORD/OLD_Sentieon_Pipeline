@@ -313,7 +313,7 @@ fi
 
 
 srun -e ${STD_ERR_OUT_DIR}/%A_%x.err -o ${STD_ERR_OUT_DIR}/%A_%x.out \
-    ${SCRIPT_DIR}/SigProfiler.sh --project "${PROJECT}.tranche_${TRANCHE}" \
+    ${SCRIPT_DIR}/SigProfiler.sh --project "all_non_germline_calls" \
     --tsv ${SNP_EXTRACT}.${ANNOVAR_GENOME_VERSION}_multianno.no_germline.tsv \
     --script_dir ${SCRIPT_DIR} --results_dir ${RESULTS_DIR} ${OPTIONS[@]}
 # rm -rf $SCRATCH/$SLURM_JOB_ID
@@ -359,11 +359,10 @@ grep -f final_sites *_joint_germline_merged_extract_snp.hg38_multianno.tsv | gre
 head -n1 *_joint_germline_merged_extract_snp.hg38_multianno.tsv > header
 cat header final_clonal_somatic_calls_pre.tsv >  01_final_clonal_somatic_calls.tsv
 
-mv _SigProfiler_Results All_somatic_calls_SigProfiler_Results
 
-TSV_NAME="All_somatic_calls"
+C_TSV_NAME="All_somatic_calls"
 
-sbatch -c 2 --mem=32G -p cgawad --time=24:00:00 -e $STD_ERR_OUT_DIR/%A_${TSV_NAME}_sigprofile_%x.err -o $STD_ERR_OUT_DIR/%A_${TSV_NAME}_sigprofile_%x.out ${SCRIPT_DIR}/Scan2_SigProfiler.sh --tsv 01_final_clonal_somatic_calls.tsv --project "${PROJECT}.tranche_${TRANCHE}" --script_dir ${SCRIPT_DIR} --results_dir ${RESULTS_DIR} --project ${TSV_NAME}
+sbatch -c 2 --mem=32G -p cgawad --time=24:00:00 -e $STD_ERR_OUT_DIR/%A_${TSV_NAME}_sigprofile_%x.err -o $STD_ERR_OUT_DIR/%A_${TSV_NAME}_sigprofile_%x.out ${SCRIPT_DIR}/Scan2_SigProfiler.sh --tsv 01_final_clonal_somatic_calls.tsv --script_dir ${SCRIPT_DIR} --results_dir ${RESULTS_DIR} --project ${C_TSV_NAME}
 
 ## generate a non clonal calls file
 awk '$119 == "0/1" || $119 == "1/1"' all_variants.tsv | cut -f1-5 | sort | uniq -c | awk '$1=1' | cut -c9- | sort > one_cell
@@ -386,18 +385,19 @@ grep -f nc_final_sites *_joint_germline_merged_extract_snp.hg38_multianno.tsv | 
 head -n1 *_joint_germline_merged_extract_snp.hg38_multianno.tsv > header
 cat header final_clonal_somatic_calls_pre.tsv >  01_final_non_clonal_somatic_calls.tsv
 
-mv _SigProfiler_Results Clonal_somatic_calls_SigProfiler_Results
 
-TSV_NAME="non_clonal_calls"
+NC_TSV_NAME="non_clonal_calls"
 
-sbatch -c 2 --mem=32G -p cgawad --time=24:00:00 -e $STD_ERR_OUT_DIR/%A_${TSV_NAME}_sigprofile_%x.err -o $STD_ERR_OUT_DIR/%A_${TSV_NAME}_sigprofile_%x.out ${SCRIPT_DIR}/Scan2_SigProfiler.sh --tsv 01_final_non_clonal_somatic_calls.tsv --project "${PROJECT}.tranche_${TRANCHE}" --script_dir ${SCRIPT_DIR} --results_dir ${RESULTS_DIR} --project ${TSV_NAME}
+sbatch -c 2 --mem=32G -p cgawad --time=24:00:00 -e $STD_ERR_OUT_DIR/%A_${TSV_NAME}_sigprofile_%x.err -o $STD_ERR_OUT_DIR/%A_${TSV_NAME}_sigprofile_%x.out ${SCRIPT_DIR}/Scan2_SigProfiler.sh --tsv 01_final_non_clonal_somatic_calls.tsv --script_dir ${SCRIPT_DIR} --results_dir ${RESULTS_DIR} --project ${NC_TSV_NAME}
 
 
 ## generate a file with all MUTECT calls but quality filtered such that user can look at and compare potential germline calls
 
 ##currently this awk doesn't work and produces an empty tsv 2/14/2023
-awk '$62 > 40' *_joint_germline_merged_extract_snp.hg38_multianno.tsv > temp_mq40.tsv
-awk '$33 > 0' temp_mq40.tsv > 01_all_mutect_germline_included.tsv
+#awk '$62 > 40' *_joint_germline_merged_extract_snp.hg38_multianno.tsv > temp_mq40.tsv
+#awk '$33 > 0' temp_mq40.tsv > 01_all_mutect_germline_included.tsv
+
+mv all_variants.tsv 01_all_variants.tsv
 
 rm temp_mq40.tsv
 
