@@ -45,6 +45,7 @@ CELL_BARCODES=0
 TARGETED=0
 SKIP_BAM=0
 SKIP_QC=0
+ONLY_STEP=0
 while [ "$1" != "" ]; do
     case $1 in
         -h | --help )           echo -e $HELP
@@ -166,6 +167,8 @@ while [ "$1" != "" ]; do
 				;;
 	--final_dir ) 		shift
 				FINAL_DIR=$1
+				;;
+	--only_step ) 		ONLY_STEP=1
 				;;
     esac
     shift
@@ -437,6 +440,11 @@ if [ $STEP -le 1 ]; then
 	    echo -e "\nsbatch --dependency=afterok:${DEPENDENCIES[0]} -J $PROJECT \
 		-e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
 		${PIPELINE_DIR}/submit_all.sh --step1 ${OPTIONS[@]}\n" >> $PIPELINE_STATUS
+	    if [ $ONLY_STEP -eq 1 ]; then
+		echo "--only_step argument given, exiting"
+		exit
+	    fi
+	    
 	    sbatch --dependency=afterok:${DEPENDENCIES[0]} -J $PROJECT \
 		-e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
 		${PIPELINE_DIR}/submit_all.sh --step1 ${OPTIONS[@]}
@@ -497,6 +505,10 @@ if [ $STEP -le 1 ]; then
 #		    ${PIPELINE_DIR}/submit_all.sh --step2 ${OPTIONS[@]}\n" >> $PIPELINE_STATUS
 
 #	    fi
+	    if [ $ONLY_STEP -eq 1 ]; then
+                echo "--only_step argument given, exiting"
+                exit
+	    fi
 		sbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) -J $PROJECT \
 		    -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
 		    ${PIPELINE_DIR}/submit_all.sh --stepQC ${OPTIONS[@]}
@@ -540,7 +552,10 @@ if [ $STEP -eq 15 ]; then
 	    DEPENDENCIES+=( $(sbatch --parsable -e $STD_ERR_OUT_DIR/%A_calc_metrics_%a.err -o $STD_ERR_OUT_DIR/%A_calc_metrics_%a.out \
 		--array=1-${TEMP_JOB_COUNT} -p cgawad ${PIPELINE_DIR}/1.5_metrics_calc.sh \
 		--results_dir $RESULTS_DIR --skip_trimmomatic $SKIP_TRIMMOMATIC --script_dir $SCRIPT_DIR --tools_dir $TOOLS_DIR --r1_suffix $R1_SUFFIX --r2_suffix $R2_SUFFIX --ref_fasta $REF_FASTA --number_threads $NUMBER_THREADS --sample_string $TEMP_SAMPLES_STRING --fastq_dir $FASTQ_DIR --dbSNP $DBSNP_VCF --project $PROJECT --skip_bam $SKIP_BAM --targeted $TARGETED --std_err_out_dir $STD_ERR_OUT_DIR --targets_bed $TARGETS_BED --interval_list $INTERVAL_LIST) )
-
+	    if [ $ONLY_STEP -eq 1 ]; then
+                echo "--only_step argument given, exiting"
+                exit
+	    fi
 		sbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) -J $PROJECT \
 		    -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
 		    ${PIPELINE_DIR}/submit_all.sh --step2 ${OPTIONS[@]}
@@ -576,7 +591,11 @@ if [ $STEP -eq 2 ]; then
         #            -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
         #            ${PIPELINE_DIR}/submit_all.sh --step3 ${OPTIONS[@]} --array=1-${TEMP_JOB_COUNT}
 	###comment this after testing###
-	#exit 	
+	#exit
+	if [ $ONLY_STEP -eq 1 ]; then
+                echo "--only_step argument given, exiting"
+                exit
+        fi
 	sbatch -J $PROJECT \
                     -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
                     ${PIPELINE_DIR}/submit_all.sh --step3 ${OPTIONS[@]}
@@ -806,6 +825,10 @@ if [ $STEP -eq 3 ]; then
 		-e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
 		${PIPELINE_DIR}/submit_all.sh --step4 ${OPTIONS[@]}\n" >> $PIPELINE_STATUS
     fi
+     	    if [ $ONLY_STEP -eq 1 ]; then
+                echo "--only_step argument given, exiting"
+                exit
+            fi
     sbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) -J $PROJECT \
 	-e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
 	${PIPELINE_DIR}/submit_all.sh --step4 ${OPTIONS[@]}
@@ -837,7 +860,10 @@ if [ $STEP -eq 4 ]; then
 		${PIPELINE_DIR}/4_joint_genotyping.sh \
 		$RESULTS_DIR $REFERENCE_DIR $REF_FASTA $NUMBER_THREADS $PROJECT $SAMPLE_PREFIX) )
 	fi
-
+ 	    if [ $ONLY_STEP -eq 1 ]; then
+                echo "--only_step argument given, exiting"
+                exit
+            fi
 	    sbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) -J $PROJECT \
 		-e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
 		${PIPELINE_DIR}/submit_all.sh --step5 ${OPTIONS[@]}
@@ -865,7 +891,10 @@ if [ $STEP -eq 5 ]; then
 	-e ${STD_ERR_OUT_DIR}/%A_annotate_%x.err -o ${STD_ERR_OUT_DIR}/%A_annotate_%x.out" >> $PIPELINE_STATUS
 	DEPENDENCIES+=( $(sbatch --array=1-${TEMP_JOB_COUNT} --parsable -e $STD_ERR_OUT_DIR/%A_annotate_%x.err -o $STD_ERR_OUT_DIR/%A_annotate_%x.out ${PIPELINE_DIR}/5_annovar.sh \
 		$TEMP_SAMPLES_STRING $TRANCHE $PIPELINE_DIR $ANNOVAR_GENOME_VERSION $ANNOVAR_DIR $TOOLS_DIR $RESULTS_DIR $STD_ERR_OUT_DIR $REFERENCE_DIR $TARGETED $REF_FASTA $NORMAL_SAMPLE_NAME) )
-
+ 	    if [ $ONLY_STEP -eq 1 ]; then
+                echo "--only_step argument given, exiting"
+                exit
+            fi
 	sbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) -J $PROJECT \
                 -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
                 ${PIPELINE_DIR}/submit_all.sh --step6 ${OPTIONS[@]}
@@ -893,6 +922,10 @@ if [ $STEP -eq 6 ]; then
         -e ${STD_ERR_OUT_DIR}/%A_manta_%x.err -o ${STD_ERR_OUT_DIR}/%A_manta_%x.out" >> $PIPELINE_STATUS
         DEPENDENCIES+=( $(sbatch --array=1-${TEMP_JOB_COUNT} --parsable -e $STD_ERR_OUT_DIR/%A_manta_%x.err -o $STD_ERR_OUT_DIR/%A_manta_%x.out ${PIPELINE_DIR}/6_manta_sv.sh \
                 $TEMP_SAMPLES_STRING $REF_FASTA $RESULTS_DIR $FINAL_DIR $TARGETED) )
+	 if [ $ONLY_STEP -eq 1 ]; then
+                echo "--only_step argument given, exiting"
+                exit
+         fi
 	sbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) -J $PROJECT \
 			-e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
 			${PIPELINE_DIR}/submit_all.sh --step7 ${OPTIONS[@]}
