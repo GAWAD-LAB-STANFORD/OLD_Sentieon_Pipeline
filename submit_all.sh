@@ -804,7 +804,7 @@ if [ $STEP -eq 3 ]; then
 	echo "Sample prefix is: ${SAMPLE_PREFIX}"
 	echo "Normal sample name is ${NORMAL_SAMPLE_NAME}"
 	TEMP_ARRAY_INCREMENT=1000
-	SAMPLE_ARRAY=( $(find ${RESULTS_DIR} -maxdepth 1 -name "${SAMPLE_PREFIX}*.deduped_sorted.bam" ! -name "*${NORMAL_SAMPLE_NAME}*" -exec basename {} \;) )
+	SAMPLE_ARRAY=( $(find ${RESULTS_DIR} -maxdepth 1 -name "${SAMPLE_PREFIX}*.realigned_deduped_sorted.bam" -not -name "*${NORMAL_SAMPLE_NAME}*" -exec basename {} \;) )
 	JOB_COUNT=${#SAMPLE_ARRAY[@]} 
 	TEMP_ARRAY_START=1
 	TEMP_SAMPLE_ARRAY=( ${SAMPLE_ARRAY[@]:$(($TEMP_ARRAY_START - 1)):$TEMP_ARRAY_INCREMENT} )
@@ -878,7 +878,7 @@ fi
 if [ $STEP -eq 5 ]; then
 	echo "### Annotating Files ### - Start: $(date)" >> $PIPELINE_STATUS
 	TEMP_ARRAY_INCREMENT=1000
-	SAMPLE_ARRAY=( $(find ${RESULTS_DIR} -maxdepth 1 -name "*merged.vcf.gz" ! -name "*multianno*" -exec basename {} \;) )
+	SAMPLE_ARRAY=( $(find ${RESULTS_DIR} -maxdepth 1 -name "*merged.vcf.gz" -not -name "*multianno*" -exec basename {} \;) )
 	JOB_COUNT=${#SAMPLE_ARRAY[@]}
 	TEMP_ARRAY_START=1
 	TEMP_SAMPLE_ARRAY=( ${SAMPLE_ARRAY[@]:$(($TEMP_ARRAY_START - 1)):$TEMP_ARRAY_INCREMENT} )

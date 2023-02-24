@@ -22,7 +22,7 @@ SAMPLE_NAME="${REALIGNED_BAM%.realigned_deduped_sorted.bam}"
 VARIANT_VCF="${SAMPLE_NAME}_germline_call.g.vcf"
 
 ml purge
-ml biology bwa samtools java
+ml biology bwa/0.7.17 samtools/1.8 java/1.8.0_131
 module load biology sentieon/202112.01
 export SENTIEON_INSTALL_DIR=/share/software/user/restricted/sentieon/202112.01/ #your Sentieon package location
 export SENTIEON_LICENSE=license4.stanford.edu:5443 #your license file location
