@@ -147,6 +147,7 @@ EXOME_INTERVAL_LIST="${REFERENCE_DIR}/GATK_Resource_Bundle_hg38/xgen-exome-resea
 ## this block of code is meant to downsample to 5 mil for exomes 500 mil for whole genomes, and compute preseq for miniseq runs
 	BAM_5M_SUFFIX=".5M.bam" 
 	TOTAL_READS=$(samtools view -c ${RECALIBRATED_BAM})
+	echo total reads is $TOTAL_READS
 	echo "start 5M read coverage stuff: $(date)"
 	if [ $TOTAL_READS -ge 5000000 ] && [ $TARGETED -eq 1]; then
 	   FRACTION=$(awk -v y="$TOTAL_READS" 'BEGIN {printf "%3f", 5000000 / y}')

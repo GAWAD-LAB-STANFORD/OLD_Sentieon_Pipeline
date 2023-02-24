@@ -154,6 +154,8 @@ while [ "$1" != "" ]; do
 				;;
 	--exome ) 		TARGETED=1
 				;;
+	--targeted ) 		TARGETED=1
+			 	;;
 	--cross_dir )           shift
                                 CROSS_SAMPLE_DIR=$1
                                 ;;
@@ -584,7 +586,7 @@ if [ $STEP -eq 2 ]; then
 		INTERVAL_LIST="${REFERENCE_DIR}/GATK_Resource_Bundle_hg38/Homo_sapiens_assembly38_n22chr.bed"
 	else
 		INTERVAL_LIST="${REFERENCE_DIR}/GATK_Resource_Bundle_hg38/xgen-exome-research-panel_targets_grch38_n22chr_noXYUns.interval_list"
-		TARGETS_BED="${REFERENCE_DIR}/GATK_Resource_Bundle_hg38/xgen-exome-research-panel-targets_grch38_3col_autosomes.bed"
+		TARGETS_BED="${REFERENCE_DIR}/GATK_Resource_Bundle_hg38/xgen-exome-research-panel-targets_grch38_3col_autosomes_SCAN2.bed"
 	fi
 	sbatch --time=7-00:00:00 --parsable -e $STD_ERR_OUT_DIR/%A_scan2_%x.err -o $STD_ERR_OUT_DIR/%A_scan2_%x.out ${PIPELINE_DIR}/2_scan2.sh --project $PROJECT --results_dir $RESULTS_DIR --genome_version $ANNOVAR_GENOME_VERSION --script_dir $SCRIPT_DIR --sample_prefix $SAMPLE_PREFIX --normal_path $NORMAL_PATH --sample_string $TEMP_SAMPLES_STRING --vcf_path $VCF_PATH --std_err_out $STD_ERR_OUT_DIR --normal_name $NORMAL_SAMPLE_NAME --cross_dir $CROSS_SAMPLE_DIR --pipeline_dir $PIPELINE_DIR --final_dir $FINAL_DIR --targeted $TARGETED --targets_bed $TARGETS_BED --interval_list $INTERVAL_LIST --annovar_dir $ANNOVAR_DIR
  	#sbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) -J $PROJECT \
@@ -842,7 +844,7 @@ if [ $STEP -eq 4 ]; then
 	echo "variant vcf is: $(find -name "${SAMPLE_PREFIX}*_variant.vcf")"
 	if [ -n $NORMAL_SAMPLE_NAME ] && [ -n "$(find -name "${SAMPLE_PREFIX}*_variant.vcf")" ]; then
 		echo "starting vcf concat"
-		DEPENDENCIES+=( $(sbatch  --parsable -e $STD_ERR_OUT_DIR/%A_vcf_concat.err -o $STD_ERR_OUT_DIR/%A_vcf_concat.out ${PIPELINE_DIR}/4_vcf_concat.sh $RESULTS_DIR $PROJECT $SAMPLE_PREFIX) )
+		DEPENDENCIES+=( $(sbatch  --parsable  ${PIPELINE_DIR}/4_vcf_concat.sh $RESULTS_DIR $PROJECT $SAMPLE_PREFIX) )
 	fi
 	if [ -n "$(find -name "${SAMPLE_PREFIX}*.g.vcf")" ]; then
 		echo "Joint genotyping - Start: $(date)" >> $PIPELINE_STATUS
@@ -856,7 +858,7 @@ if [ $STEP -eq 4 ]; then
 #		sentieon driver -r $REF_FASTA --algo GVCFtyper ${JOINT_VCF} ${SAMPLE_PREFIX}*.g.vcf
 
 
-		DEPENDENCIES+=( $(sbatch --parsable -e $STD_ERR_OUT_DIR/%A_germline_variant_call.err -o $STD_ERR_OUT_DIR/%A_germline_variant_call.out \
+		DEPENDENCIES+=( $(sbatch --parsable  \
 		${PIPELINE_DIR}/4_joint_genotyping.sh \
 		$RESULTS_DIR $REFERENCE_DIR $REF_FASTA $NUMBER_THREADS $PROJECT $SAMPLE_PREFIX) )
 	fi

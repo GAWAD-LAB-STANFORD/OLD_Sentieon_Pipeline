@@ -761,10 +761,10 @@ if [ $STEP -eq 5 ];then
         count=0
         MERGED_VCF="${results}/all_cells_merged.vcf"
 	ml biology bcftools/1.8 samtools/1.8
-
-	for i in ${BAM_NAMES}; do
+	#changed this loop to loop over directories instead, this may break post scan2 but it was inconsistent before anyways
+	for dir in $RESULTS_DIR/$SCAN2_RESULTS/call_mutations/*/ do
 		SAMPLE_NAME=${i%.realigned_deduped_sorted.bam}
-		SAMPLE_DIR="$RESULTS_DIR/$SCAN2_RESULTS/call_mutations/${SAMPLE_NAME}"
+		SAMPLE_DIR=${dir%*/}
 		RDA="${SAMPLE_DIR}/scan2_object.rda"
 		#SAMPLE_PATH="${SAMPLE_DIR}/${SAMPLE_NAME}"
 		ANNOTATED_TXT="${SAMPLE_DIR}/${SAMPLE_NAME}_scan2_annotated.vcf.hg38_multianno.txt"
