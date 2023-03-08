@@ -79,6 +79,7 @@ PANEL_OF_NORMAL="${REFERENCE_DIR}/1000g_pon.hg38.vcf.gz"
 TARGETED=0
 #CHANGE AFTER TESTING PELASPLEASE
 STEP=0
+EMAIL=0
 while [ "$1" != "" ]; do
     case $1 in
         --project )         shift
@@ -144,6 +145,9 @@ while [ "$1" != "" ]; do
 			    ;;
 	--stepJ ) 	    STEP=15
 			    ;;
+	--email )	    shift
+			    EMAIL=$1
+			    ;;
     esac
     shift
 done
@@ -181,7 +185,7 @@ OPTIONS="${OPTIONS} --targets_bed $TARGETS_BED"
 OPTIONS="${OPTIONS} --interval_list $INTERVAL_LIST"
 #OPTIONS="${OPTIONS} --pipeline_dir $PIPELINE_DIR"
 OPTIONS="${OPTIONS} --annovar_dir $ANNOVAR_DIR"
-
+OPTIONS="${OPTIONS} --email $EMAIL"
 PIPELINE_DIR="/oak/stanford/groups/cgawad/Scripts/Sentieon_Pipeline"
 
 if [ $TARGETED -eq 1 ];then
@@ -202,6 +206,8 @@ ml purge
 ml system gsl/2.3 curl/7.54.0 devel java/1.8.0_131 perl/5.26.0
 #ml math R/4.0.2 biology gatk/4.1.4.1 bedtools/2.27.1 samtools/1.8 bwa/0.7.17 sentieon/202112.01
 #removed R load to test for bug found when running on other systems
+
+ml system poppler/0.47.0
 
 ml biology gatk/4.1.4.1 bedtools/2.27.1 samtools/1.8 bwa/0.7.17 sentieon/202112.01
 ml sentieon/202112.01
@@ -327,6 +333,10 @@ echo "### Running Sentieon SAMPLE: $PROJECT  ### - START: $(date)" >> $SCAN2_STA
 #scan2 -d "${SCAN2_RESULTS}" init
 
 if [ $STEP -eq 0 ]; then
+	if [[ $EMAIL -eq 1 ]]; then
+                # Email the user when the job is started if --email flag was set in submit_all
+                echo "Scan2 job for ${PROJECT} has started, with job name: ${SLURM_JOB_NAME}, start time: ${SLURM_JOB_START_TIME}. Please see ${PROJECT} folders std_err_out folder for more details. " | mailx -s "Scan2 job for ${PROJECT}:${SLURM_JOB_ID} has started" "${USER}@stanford.edu"
+        fi
 	if [ ! "$(ls -A "${SCAN2_RESULTS}")" ]; then
                 ml biology bwa samtools java
                 module load biology sentieon/202112.01
@@ -606,13 +616,16 @@ if [ $STEP -eq 3 ];then
 	BAM_NAMES=$(find $RESULTS_DIR -maxdepth 1 -name "${SAMPLE_PREFIX}*.realigned_deduped_sorted.bam" -not -name "${NORMAL_SAMPLE_NAME}*" -exec basename {} \;)
 
 	SCAN2_RESCUE_ARGS=""
-
-	for i in ${BAM_NAMES}; do
-		echo "arg is ${i}"
-		SAMPLE=$i
-		if [ ${SAMPLE%.realigned_deduped_sorted.bam} != ${NORMAL_SAMPLE_NAME} ]; then
-			RDA="$RESULTS_DIR/$SCAN2_RESULTS/call_mutations/${SAMPLE%.realigned_deduped_sorted.bam}/scan2_object.rda"
-			TEMP=${i/#/--scan2-object }
+	for dir in $RESULTS_DIR/$SCAN2_RESULTS/call_mutations/*/; do
+		SAMPLE_DIR=${dir%*/}
+		echo "dir is ${SAMPLE_DIR}"
+		
+		RDA="${SAMPLE_DIR}/scan2_object.rda"
+		echo "rda is ${RDA}"
+		SAMPLE_NAME=$(basename $SAMPLE_DIR)
+		if [ ${SAMPLE_NAME} != ${NORMAL_SAMPLE_NAME} ]; then
+			#RDA="$RESULTS_DIR/$SCAN2_RESULTS/call_mutations/${SAMPLE%.realigned_deduped_sorted.bam}/scan2_object.rda"
+			TEMP=${RDA/#/--scan2-object }
 			SCAN2_RESCUE_ARGS="${SCAN2_RESCUE_ARGS} ${TEMP} ${RDA}"
 		fi
 	done
@@ -663,13 +676,13 @@ if [ $STEP -eq 4 ];then
 	MERGED_TSV="${results}/all_cells_merged.tsv"
 	count=0
 	MERGED_VCF="${results}/all_cells_merged.vcf"
-	for i in ${BAM_NAMES}; do
-        #tsv_extract saves the dataframes in the R objects as TSVs
-                SAMPLE_NAME=${i%.realigned_deduped_sorted.bam}
-		SAMPLE_DIR="$RESULTS_DIR/$SCAN2_RESULTS/call_mutations/${SAMPLE_NAME}"
+	for dir in $RESULTS_DIR/$SCAN2_RESULTS/call_mutations/*/; do
+	#tsv_extract saves the dataframes in the R objects as TSVs
+    		SAMPLE_DIR=${dir%*/}
+		SAMPLE_PATH=${dir%/}
+		echo sample dir is $SAMPLE_DIR	
                 RDA="${SAMPLE_DIR}/scan2_object.rda"
-                SAMPLE_PATH="${SAMPLE_DIR}/${SAMPLE_NAME}"
-		
+		echo sample path is $SAMPLE_PATH		
 		cd $SAMPLE_DIR
 		echo "Running Scan2_tsv_extract.R now"
                 Rscript ${PIPELINE_DIR}/Scan2_tsv_extract.R $RDA $SAMPLE_PATH
@@ -762,11 +775,12 @@ if [ $STEP -eq 5 ];then
         MERGED_VCF="${results}/all_cells_merged.vcf"
 	ml biology bcftools/1.8 samtools/1.8
 	#changed this loop to loop over directories instead, this may break post scan2 but it was inconsistent before anyways
-	for dir in $RESULTS_DIR/$SCAN2_RESULTS/call_mutations/*/ do
-		SAMPLE_NAME=${i%.realigned_deduped_sorted.bam}
+	for dir in $RESULTS_DIR/$SCAN2_RESULTS/call_mutations/*/; do
 		SAMPLE_DIR=${dir%*/}
+		SAMPLE_NAME=$(basename $SAMPLE_DIR)
 		RDA="${SAMPLE_DIR}/scan2_object.rda"
 		#SAMPLE_PATH="${SAMPLE_DIR}/${SAMPLE_NAME}"
+		SAMPLE_PATH=${dir%/}
 		ANNOTATED_TXT="${SAMPLE_DIR}/${SAMPLE_NAME}_scan2_annotated.vcf.hg38_multianno.txt"
 		#want to either grep the lines from the annotated tsv OR merge the vcf files w/e we did in the other script
 		TSV=${SAMPLE_PATH}_scan2.tsv	
@@ -833,7 +847,24 @@ if [ $STEP -eq 5 ];then
 	cd $RESULTS_DIR
 
 	echo "### Analyzing Scan2 mutational rates and true positives ### - END: $(date)"
+	
+	echo "### Running deconstructSigs with Rscript ##: $(date)"
+	## load the conda env with deconstructsigs
+	source /home/groups/cgawad/miniconda3/etc/profile.d/conda.sh
 
+	conda deactivate
+
+	conda activate scan2_sigs #<- use a conda env that is copied from update_scan2 and add the packages needed for deconstructsigs
+	SIGS_OUTPUTS=$results/scan2_deconstructSigsOutputs
+	mkdir -p $SIGS_OUTPUTS
+	Rscript deconstructSigs.R $MERGED_TSV $SIGS_OUTPUTS 
+	
+	## use pdfunite now to merge the graphs
+	
+	pdfunite $SIGS_OUTPUTS/mutsig_plot_bar* $results/01_individual_bar_signatures.pdf
+	pdfunite $SIGS_OUTPUTS/mutsig_plot_stacked* $results/01_individual_stacked_signatures.pdf
+	cp $SIGS_OUTPUTS/01_combined_stacked_mutsig_plot.pdf $results/01_combined_stacked_mutsig_plot.pdf
+	
 	sbatch --partition=cgawad -e $STD_ERR_OUT_DIR/%A_post_scan2_%x.err -o $STD_ERR_OUT_DIR/%A_post_scan2_%x.out --time=5-00:00:00 --dependency=afterany:$( echo "${DEPENDENCIES}" ) --job-name="step6" --wrap "sh $PIPELINE_DIR/2_scan2.sh --step6 ${OPTIONS}"
 
 
@@ -849,12 +880,12 @@ if [ $STEP -eq 6 ];then
 	MERGED_TSV="${results}/rescued_all_cells_merged.tsv"
 	count=0
 	MERGED_VCF="${results}/rescued_all_cells_merged.vcf"
-	for i in ${BAM_NAMES}; do
+	for dir in $RESULTS_DIR/$SCAN2_RESULTS/call_mutations/*/; do
         #tsv_extract saves the dataframes in the R objects as TSVs
-                SAMPLE_NAME=${i%.realigned_deduped_sorted.bam}
-		SAMPLE_DIR="$RESULTS_DIR/$SCAN2_RESULTS/call_mutations/${SAMPLE_NAME}"
+		SAMPLE_DIR=${dir%*/}
+		SAMPLE_NAME=$(basename ${SAMPLE_DIR})
                 RDA="${SAMPLE_DIR}/scan2_object.rda"
-                SAMPLE_PATH="${SAMPLE_DIR}/${SAMPLE_NAME}"
+                SAMPLE_PATH=${dir%/}
 		
 		cd $SAMPLE_DIR
 
@@ -939,12 +970,13 @@ if [ $STEP -eq 7 ];then
         count=0
         MERGED_VCF="${results}/rescued_all_cells_merged.vcf"
 	ml biology bcftools/1.8 samtools/1.8
+	for dir in $RESULTS_DIR/$SCAN2_RESULTS/call_mutations/*/; do
+        #tsv_extract saves the dataframes in the R objects as TSVs
+                SAMPLE_DIR=${dir%*/}
+                SAMPLE_NAME=$(basename ${SAMPLE_DIR})
+                RDA="${SAMPLE_DIR}/scan2_object.rda"
+                SAMPLE_PATH=${dir%/}
 
-	for i in ${BAM_NAMES}; do
-		SAMPLE_NAME=${i%.realigned_deduped_sorted.bam}
-		SAMPLE_DIR="$RESULTS_DIR/$SCAN2_RESULTS/call_mutations/${SAMPLE_NAME}"
-		RDA="${SAMPLE_DIR}/scan2_object.rda"
-		#SAMPLE_PATH="${SAMPLE_DIR}/${SAMPLE_NAME}"
 		ANNOTATED_TXT="${SAMPLE_DIR}/${SAMPLE_NAME}_rescued_scan2_annotated.vcf.hg38_multianno.txt"
 		#want to either grep the lines from the annotated tsv OR merge the vcf files w/e we did in the other script
 		TSV=${SAMPLE_PATH}_scan2.tsv	
@@ -1000,7 +1032,11 @@ if [ $STEP -eq 7 ];then
 	rsync -av $RESULTS_DIR/* $FINAL_DIR
 
 	echo "end of script"
-	#for some reason copying over is not working
+	#for some reason copying over is not workin
+	if [[ $EMAIL -eq 1 ]]; then
+    		# Email the user when the job is done if --email flag was set in submit_all
+    		echo "Scan2 job for ${PROJECT} has finished, with job name: ${SLURM_JOB_NAME}, start time: ${SLURM_JOB_START_TIME}, end time: ${SLURM_JOB_END_TIME}. Please see ${PROJECT} folders std_err_out folder for more details. " | mailx -s "Scan2 job for ${PROJECT}:${SLURM_JOB_ID} has finished" "${USER}@stanford.edu"
+	fi
 
 fi
 

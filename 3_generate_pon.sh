@@ -7,7 +7,6 @@
 #SBATCH --time=6-23:00:00
 #SBATCH --partition=cgawad
 
-
 #NUMBER_THREADS=$1
 NUMBER_THREADS=16
 REF_FASTA=$2

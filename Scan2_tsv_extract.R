@@ -14,6 +14,7 @@ write.table(tsv, file=paste(sample_path,'_scan2.tsv',sep=""), row.names=FALSE, q
 
 burden <- results@mutburden
 
+print("writing table now")
 write.table(burden, file=paste(sample_path, '_mutburden.tsv', sep=""), row.names=FALSE, quote=FALSE, sep='\t')
 
 rescue <- results@gatk[(pass == TRUE | rescue == TRUE)]

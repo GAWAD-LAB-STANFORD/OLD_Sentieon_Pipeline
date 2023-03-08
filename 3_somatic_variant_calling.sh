@@ -7,6 +7,7 @@
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=115G
 #SBATCH --time=4-00:00:00
+#SBATCH --nice=[-20]
 
 ml purge
 ml biology bwa/0.7.17 samtools/1.8 java/1.8.0_131
@@ -62,7 +63,7 @@ ERROR_DIR1="${RESULTS_DIR}/std_err_out_files/""%A_variant_call%x.err"
 ERROR_DIR2="${RESULTS_DIR}/std_err_out_files/""%A_variant_call_2%x.err"
 
 
-SAMPLE=${SAMPLE%".deduped_sorted.bam"}
+SAMPLE=${SAMPLE%".realigned_deduped_sorted.bam"}
 BAM="${SAMPLE}.bam"
 SORTED_BAM="${SAMPLE}.sorted.bam"
 DEDUPED_BAM="${SAMPLE}.deduped_sorted.bam"

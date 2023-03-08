@@ -6,6 +6,7 @@
 #SBATCH --nodes=1
 #SBATCH --mem=115G
 #SBATCH --cpus-per-task=8
+#SBATCH --nice=[-20]
 
 RESULTS_DIR=$1
 REFERENCE_DIR=$2

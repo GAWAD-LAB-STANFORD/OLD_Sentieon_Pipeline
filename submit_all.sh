@@ -46,6 +46,8 @@ TARGETED=0
 SKIP_BAM=0
 SKIP_QC=0
 ONLY_STEP=0
+TEST_SCAN2=0
+EMAIL=0
 while [ "$1" != "" ]; do
     case $1 in
         -h | --help )           echo -e $HELP
@@ -171,6 +173,10 @@ while [ "$1" != "" ]; do
 				FINAL_DIR=$1
 				;;
 	--only_step ) 		ONLY_STEP=1
+				;;
+	--test_scan2 ) 		TEST_SCAN2=1
+				;;
+	--email ) 		EMAIL=1
 				;;
     esac
     shift
@@ -325,6 +331,13 @@ fi
 if [ ! -z $CROSS_SAMPLE_DIR ]; then
     OPTIONS+=( "--cross_dir ${CROSS_SAMPLE_DIR}" )
 fi
+if [ $TEST_SCAN2 -eq 1 ]; then
+    OPTIONS+=( "--test_scan2" )
+fi
+if [ $EMAIL -eq 1 ]; then
+    OPTIONS+=( "--email" )
+fi
+
 if [ $STEP -eq 0 ] && [ -z $RUN_DIR ]; then
     STEP=1
 fi
@@ -426,11 +439,7 @@ if [ $STEP -le 1 ]; then
 		    fi
 		fi
 
-		for SAMPLE in ${SAMPLE_ARRAY[@]}
-		do
-		    echo "Sample is: "$SAMPLE
-		done
-
+	
 
 	#If step set to 0, demultiplex
 	if [ $STEP -eq 0 ]; then
@@ -560,7 +569,7 @@ if [ $STEP -eq 15 ]; then
 	    fi
 		sbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) -J $PROJECT \
 		    -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
-		    ${PIPELINE_DIR}/submit_all.sh --step2 ${OPTIONS[@]}
+		    ${PIPELINE_DIR}/submit_all.sh --step3 ${OPTIONS[@]}
 
 
 fi
@@ -588,7 +597,7 @@ if [ $STEP -eq 2 ]; then
 		INTERVAL_LIST="${REFERENCE_DIR}/GATK_Resource_Bundle_hg38/xgen-exome-research-panel_targets_grch38_n22chr_noXYUns.interval_list"
 		TARGETS_BED="${REFERENCE_DIR}/GATK_Resource_Bundle_hg38/xgen-exome-research-panel-targets_grch38_3col_autosomes_SCAN2.bed"
 	fi
-	sbatch --time=7-00:00:00 --parsable -e $STD_ERR_OUT_DIR/%A_scan2_%x.err -o $STD_ERR_OUT_DIR/%A_scan2_%x.out ${PIPELINE_DIR}/2_scan2.sh --project $PROJECT --results_dir $RESULTS_DIR --genome_version $ANNOVAR_GENOME_VERSION --script_dir $SCRIPT_DIR --sample_prefix $SAMPLE_PREFIX --normal_path $NORMAL_PATH --sample_string $TEMP_SAMPLES_STRING --vcf_path $VCF_PATH --std_err_out $STD_ERR_OUT_DIR --normal_name $NORMAL_SAMPLE_NAME --cross_dir $CROSS_SAMPLE_DIR --pipeline_dir $PIPELINE_DIR --final_dir $FINAL_DIR --targeted $TARGETED --targets_bed $TARGETS_BED --interval_list $INTERVAL_LIST --annovar_dir $ANNOVAR_DIR
+	sbatch --time=7-00:00:00 --parsable -e $STD_ERR_OUT_DIR/%A_scan2_%x.err -o $STD_ERR_OUT_DIR/%A_scan2_%x.out ${PIPELINE_DIR}/2_scan2.sh --project $PROJECT --results_dir $RESULTS_DIR --genome_version $ANNOVAR_GENOME_VERSION --script_dir $SCRIPT_DIR --sample_prefix $SAMPLE_PREFIX --normal_path $NORMAL_PATH --sample_string $TEMP_SAMPLES_STRING --vcf_path $VCF_PATH --std_err_out $STD_ERR_OUT_DIR --normal_name $NORMAL_SAMPLE_NAME --cross_dir $CROSS_SAMPLE_DIR --pipeline_dir $PIPELINE_DIR --final_dir $FINAL_DIR --targeted $TARGETED --targets_bed $TARGETS_BED --interval_list $INTERVAL_LIST --annovar_dir $ANNOVAR_DIR --email $EMAIL
  	#sbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) -J $PROJECT \
         #            -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
         #            ${PIPELINE_DIR}/submit_all.sh --step3 ${OPTIONS[@]} --array=1-${TEMP_JOB_COUNT}
@@ -601,6 +610,8 @@ if [ $STEP -eq 2 ]; then
 	sbatch -J $PROJECT \
                     -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
                     ${PIPELINE_DIR}/submit_all.sh --step3 ${OPTIONS[@]}
+
+
 fi
 
 if [ $STEP -eq 3 ]; then
@@ -892,7 +903,7 @@ if [ $STEP -eq 5 ]; then
 	echo -e "\nsbatch --dependency=afterany:$( IFS=$':'; echo "$DEPENDENCIES" ) -J $PROJECT \
 	-e ${STD_ERR_OUT_DIR}/%A_annotate_%x.err -o ${STD_ERR_OUT_DIR}/%A_annotate_%x.out" >> $PIPELINE_STATUS
 	DEPENDENCIES+=( $(sbatch --array=1-${TEMP_JOB_COUNT} --parsable -e $STD_ERR_OUT_DIR/%A_annotate_%x.err -o $STD_ERR_OUT_DIR/%A_annotate_%x.out ${PIPELINE_DIR}/5_annovar.sh \
-		$TEMP_SAMPLES_STRING $TRANCHE $PIPELINE_DIR $ANNOVAR_GENOME_VERSION $ANNOVAR_DIR $TOOLS_DIR $RESULTS_DIR $STD_ERR_OUT_DIR $REFERENCE_DIR $TARGETED $REF_FASTA $NORMAL_SAMPLE_NAME) )
+		$TEMP_SAMPLES_STRING $TRANCHE $PIPELINE_DIR $ANNOVAR_GENOME_VERSION $ANNOVAR_DIR $TOOLS_DIR $RESULTS_DIR $STD_ERR_OUT_DIR $REFERENCE_DIR $TARGETED $REF_FASTA $NORMAL_SAMPLE_NAME $EMAIL) )
  	    if [ $ONLY_STEP -eq 1 ]; then
                 echo "--only_step argument given, exiting"
                 exit

@@ -143,14 +143,14 @@ cut -f4,5,115,119 *extract_snp.hg38_multianno.final.tsv | grep -E '0/1|1\|1|1/1|
 grep PASS *svc_merged_extract_snp.hg38_multianno.tsv | cut -f4,5,124,140 | grep -E '0/1|1\|1|1/1|0\|1' | cut -f1-3 | sort | uniq -c | sort -k4,4 -k1,1nr | grep -v "*" > 01.somatic.merged.variant_class_count.tsv
 cut -f4,5,115,119 01_final_clonal_somatic_calls.tsv | grep -E '0/1|1\|1|1/1|0\|1' | cut -f1-3 | sort | uniq -c | sort -k4,4 -k1,1nr | grep -v "*" > 01.somatic.clonal.merged.variant_class_count.tsv
 
-mkdir -p mutation_calls/
-mv *multianno* mutation_calls/
-mv *vqsr.vcf* mutation_calls/
-mv *.g.vcf* mutation_calls/
-mv candidates* mutation_calls/
-mv final_sites* mutation_calls/
-mv all_variants* mutation_calls/
-mv *calls_pre* mutation_calls/
+#mkdir -p mutation_calls/
+#mv *multianno* mutation_calls/
+#mv *vqsr.vcf* mutation_calls/
+#mv *.g.vcf* mutation_calls/
+#mv candidates* mutation_calls/
+#mv final_sites* mutation_calls/
+#mv all_variants* mutation_calls/
+#mv *calls_pre* mutation_calls/
 
 
 

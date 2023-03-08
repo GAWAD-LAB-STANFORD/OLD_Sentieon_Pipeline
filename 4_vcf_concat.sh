@@ -6,6 +6,7 @@
 #SBATCH --partition=cgawad
 #SBATCH --cpus-per-task=2
 #SBATCH --mem=31G
+#SBATCH --nice=[-20]
 
 RESULTS_DIR=$1
 PROJECT=$2

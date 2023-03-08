@@ -6,6 +6,7 @@
 #SBATCH --time=6-23:00:00
 #SBATCH --partition=cgawad
 #SBATCH --mem=31G
+
 START_TIME=$(date +%s)
 GINKGO_DIR="/oak/stanford/groups/cgawad/Sequencing_Analysis_Tools/ginkgo/"
 WORK_DIR=$(date '+%Y-%m-%d_%H-%M-%S')
@@ -115,7 +116,7 @@ mkdir -p ${RESULTS_DIR}/Ginkgo_CN_Plots
 
 find ${RESULTS_DIR}/ginkgo_outputs -name '*CN.pdf' -exec mv {} ${RESULTS_DIR}/Ginkgo_CN_Plots \;
 
-ml poppler/0.47.0
+ml system poppler/0.47.0
 
 file="01_Combined_Ginko_CNV.pdf"
 if [ -f "$file" ] ; then

@@ -32,10 +32,17 @@ REFERENCE_DIR=$9
 TARGETED=${10}
 REF_FASTA=${11}
 NORMAL_SAMPLE_NAME=${12}
+EMAIL=${13}
 
 if [ -z $TARGETED ]; then
 	TARGETED=0
 fi
+
+	if [[ $EMAIL -eq 1 ]]; then
+                # Email the user when the job is started if --email flag was set in submit_all
+        echo "Scan2 job for ${PROJECT} has started, with job name: ${SLURM_JOB_NAME}, start time: ${SLURM_JOB_START_TIME}. Please see ${PROJECT} folders std_err_out folder for more details. " | mailx -s "Scan2 job for ${PROJECT}:${SLURM_JOB_ID} has started" "${USER}@stanford.edu"
+        fi
+
 
 SAMPLE=${SAMPLE_ARRAY[$(( $SLURM_ARRAY_TASK_ID - 1 ))]}
 
@@ -329,11 +336,13 @@ else
     rm ${SNP_PREFIX}.avinput ${INDEL_PREFIX}.avinput
 fi
 
+
 ##### filter for final somatic calls
 
 ### Pull out sites from somatic file with 10 reads and AF>0.4
 awk '$126>0.4 && $127>9' *_svc_merged_extract_snp.hg38_multianno.tsv | cut -f1-5  | sort > candidates
 
+#this only pulls snp's is that okay?
 ## pull Mutect calls out of GATK file
 grep -f candidates *_joint_germline_merged_extract_snp.hg38_multianno.tsv > all_variants.tsv
 
@@ -357,8 +366,33 @@ grep -f final_sites *_joint_germline_merged_extract_snp.hg38_multianno.tsv | gre
 
 ## add back header
 head -n1 *_joint_germline_merged_extract_snp.hg38_multianno.tsv > header
-cat header final_clonal_somatic_calls_pre.tsv >  01_final_clonal_somatic_calls.tsv
+cat header final_clonal_somatic_calls_pre.tsv >  final_clonal_somatic_calls.tsv
 
+
+##### filter for final indel somatic calls
+### Pull out sites from somatic file with 10 reads and AF>0.4
+awk '$126>0.4 && $127>9' *_svc_merged_extract_indel.hg38_multianno.tsv | cut -f1-5  | sort > indel_candidates
+#this only pulls snp's is that okay?
+## pull Mutect calls out of GATK file
+grep -f candidates *_joint_germline_merged_extract_indel.hg38_multianno.tsv > all_indel_variants.tsv
+## find sites with >1 sample called
+awk '$119 == "0/1" || $119 == "1/1"' all_indel_variants.tsv | cut -f1-5 | sort | uniq -c | awk '$1>1' | cut -c9- | sort > multiple_indel_cells
+## pull out calls with >1 sample called
+grep -f multiple_indel_cells all_indel_variants.tsv > indel_candidates.tsv
+## calculate allele frequency for each call
+awk '{gsub(",","\t",$116)}1' indel_candidates.tsv | sed 's/ /\t/g' | awk '{gsub("0","0.000001",$117)}1' | sed 's/ /\t/g' | awk '$118=$117/($116+$117)' | sed 's/ /\t/g' | awk '$123 = $1"_"$2"_"$3"_"$4"_"$5' | sed 's/ /\t/g'  > all_indels_AF.tsv
+## calculate average allele frequency by location and base change
+awk '$120 == "0/1" || $120 == "1/1"' all_indels_AF.tsv | sed 's/ /\t/g' | awk '{seen[$123]+=$118; count[$123]++} END{for (x in seen)print x, seen[x]/count[x]}' | sed 's/ /\t/g' > clonal_indel_calls_pre.tsv
+## keep calls with average AF > 0.4 in called cells
+awk '$2 > 0.4' clonal_indel_calls_pre.tsv | cut -f1 | sed 's/_/\t/g' > final_indel_sites
+## pull out those sites and keep GATK pass
+grep -f final_indel_sites *_joint_germline_merged_extract_indel.hg38_multianno.tsv | grep PASS > final_clonal_indel_calls_pre.tsv
+## add back header
+head -n1 *_joint_germline_merged_extract_indel.hg38_multianno.tsv > indel_header
+cat indel_header final_clonal_indel_calls_pre.tsv >  final_clonal_indel_calls.tsv
+
+
+cat final_clonal_* > 01_final_clonal_snp_indel_calls.tsv
 
 C_TSV_NAME="All_somatic_calls"
 
@@ -398,6 +432,81 @@ sbatch -c 2 --mem=32G -p cgawad --time=24:00:00 -e $STD_ERR_OUT_DIR/%A_${TSV_NAM
 #awk '$33 > 0' temp_mq40.tsv > 01_all_mutect_germline_included.tsv
 
 mv all_variants.tsv 01_all_variants.tsv
+
+####### filter for clonal indels
+
+### Pull out sites from somatic file with 10 reads and AF>0.4
+#awk '$126>0.4 && $127>9' *_svc_merged_extract_indel.hg38_multianno.tsv | cut -f1-5  | sort > candidates
+
+## pull Mutect calls out of GATK file
+#grep -f candidates *_joint_germline_merged_extract_indel.hg38_multianno.tsv > all_variants.tsv
+
+## find sites with >1 sample called
+#awk '$119 == "0/1" || $119 == "1/1"' all_variants.tsv | cut -f1-5 | sort | uniq -c | awk '$1>1' | cut -c9- | sort > multiple_cells
+
+## pull out calls with >1 sample called
+#grep -f multiple_cells all_variants.tsv > candidates.tsv
+
+## calculate allele frequency for each call
+#awk '{gsub(",","\t",$116)}1' candidates.tsv | sed 's/ /\t/g' | awk '{gsub("0","0.000001",$117)}1' | sed 's/ /\t/g' | awk '$118=$117/($116+$117)' | sed 's/ /\t/g' | awk '$123 = $1"_"$2"_"$3"_"$4"_"$5' | sed 's/ /\t/g'  > all_variants_AF.tsv
+
+## calculate average allele frequency by location and base change
+#awk '$120 == "0/1" || $120 == "1/1"' all_variants_AF.tsv | sed 's/ /\t/g' | awk '{seen[$123]+=$118; count[$123]++} END{for (x in seen)print x, seen[x]/count[x]}' | sed 's/ /\t/g' > clonal_calls_pre.tsv
+
+## keep calls with average AF > 0.4 in called cells
+#awk '$2 > 0.4' clonal_calls_pre.tsv | cut -f1 | sed 's/_/\t/g' > final_sites
+
+## pull out those sites and keep GATK pass
+#grep -f final_sites *_joint_germline_merged_extract_indel.hg38_multianno.tsv | grep PASS > final_clonal_indel_calls_pre.tsv
+
+## add back header
+#head -n1 *_joint_germline_merged_extract_snp.hg38_multianno.tsv > header
+#cat header final_clonal_somatic_calls_pre.tsv >  01_final_clonal_indel_calls.tsv
+
+
+I_TSV_NAME="All_indel_calls"
+
+sbatch -c 2 --mem=32G -p cgawad --time=24:00:00 -e $STD_ERR_OUT_DIR/%A_${TSV_NAME}_sigprofile_%x.err -o $STD_ERR_OUT_DIR/%A_${TSV_NAME}_sigprofile_%x.out ${SCRIPT_DIR}/Scan2_SigProfiler.sh --tsv 01_final_clonal_indel_calls.tsv --script_dir ${SCRIPT_DIR} --results_dir ${RESULTS_DIR} --project ${I_TSV_NAME}
+
+grep athogenic *final.tsv > known_pathogenic.tsv
+head -n1 *snp*final.tsv > header2
+cat header2 known_pathogenic.tsv > 01_germline_known_pathogenic.tsv
+
+### run deconstructSigs for clonal and non-clonal snv calls, note if something errored in scan2 doing this u have to fix it here too
+
+## load the conda env
+
+source /home/groups/cgawad/miniconda3/etc/profile.d/conda.sh
+
+conda deactivate
+
+conda activate scan2_sigs #<- use a conda env that is copied from update_scan2 and add the packages needed for deconstructsigs
+
+
+SIGS_OUTPUTS=$RESULTS_DIR/deconstructSigsOutputs
+mkdir -p $SIGS_OUTPUTS
+
+Rscript deconstructSigs.R 01_final_clonal_somatic_calls.tsv $SIGS_OUTPUTS
+mv $SIGS_OUTPUTS/01_combined_stacked_mutsig_plot.pdf $SIGS_OUTPUTS/01_combined_clonal_stacked_mutsig_plot.pdf
+Rscript deconstructSigs.R 01_final_non_clonal_somatic_calls.tsv $SIGS_OUTPUTS 
+mv $SIGS_OUTPUTS/01_combined_stacked_mutsig_plot.pdf $SIGS_OUTPUTS/01_combined_non_clonal_stacked_mutsig_plot.pdf
+
+## use pdfunite now to merge the graphs
+
+ml system poppler/0.47.0
+
+pdfunite $SIGS_OUTPUTS/mutsig_plot_bar* $RESULTS_DIR/01_individual_bar_signatures.pdf
+pdfunite $SIGS_OUTPUTS/mutsig_plot_stacked* $RESULTS_DIR/01_individual_stacked_signatures.pdf
+cp $SIGS_OUTPUTS/01_combined*_stacked_mutsig_plot.pdf $RESULTS_DIR/
+
+
+if [[ $EMAIL -eq 1 ]]; then
+                # Email the user when the job is started if --email flag was set in submit_all
+        echo "Scan2 job for ${PROJECT} has ended, with job name: ${SLURM_JOB_NAME}, start time: ${SLURM_JOB_START_TIME}. Please see ${PROJECT} folders std_err_out folder for more details. " | mailx -s "Scan2 job for ${PROJECT}:${SLURM_JOB_ID} has ended" "${USER}@stanford.edu"
+        fi
+
+
+#######
 
 rm temp_mq40.tsv
 
