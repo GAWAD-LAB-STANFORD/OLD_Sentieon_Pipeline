@@ -7,7 +7,6 @@
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=115G
 #SBATCH --time=4-00:00:00
-#SBATCH --nice=[-20]
 
 ml purge
 ml biology bwa samtools java
