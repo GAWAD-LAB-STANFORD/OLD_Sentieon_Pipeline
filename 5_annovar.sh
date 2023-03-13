@@ -374,7 +374,7 @@ cat header final_clonal_somatic_calls_pre.tsv >  01_final_clonal_somatic_calls.t
 awk '$126>0.4 && $127>9' *_svc_merged_extract_indel.hg38_multianno.tsv | cut -f1-5  | sort > indel_candidates
 #this only pulls snp's is that okay?
 ## pull Mutect calls out of GATK file
-grep -f candidates *_joint_germline_merged_extract_indel.hg38_multianno.tsv > all_indel_variants.tsv
+grep -f indel_candidates *_joint_germline_merged_extract_indel.hg38_multianno.tsv > all_indel_variants.tsv
 ## find sites with >1 sample called
 awk '$119 == "0/1" || $119 == "1/1"' all_indel_variants.tsv | cut -f1-5 | sort | uniq -c | awk '$1>1' | cut -c9- | sort > multiple_indel_cells
 ## pull out calls with >1 sample called
@@ -398,10 +398,15 @@ C_TSV_NAME="All_somatic_calls"
 
 sbatch -c 2 --mem=32G -p cgawad --time=24:00:00 -e $STD_ERR_OUT_DIR/%A_${TSV_NAME}_sigprofile_%x.err -o $STD_ERR_OUT_DIR/%A_${TSV_NAME}_sigprofile_%x.out ${SCRIPT_DIR}/Scan2_SigProfiler.sh --tsv 01_final_clonal_somatic_calls.tsv --script_dir ${SCRIPT_DIR} --results_dir ${RESULTS_DIR} --project ${C_TSV_NAME}
 
-## generate a non clonal calls file
-awk '$119 == "0/1" || $119 == "1/1"' all_variants.tsv | cut -f1-5 | sort | uniq -c | awk '$1=1' | cut -c9- | sort > one_cell
+awk '$126>0.4 && $127>9' *_svc_merged_extract_snp.hg38_multianno.tsv | cut -f1-5  | sort > nc_candidates
 
-grep -f one_cell all_variants.tsv > non_clonal_candidates.tsv
+#wait why do we need this step?
+grep -f nc_candidates *_joint_germline_merged_extract_snp.hg38_multianno.tsv > all_nc_variants.tsv
+
+## generate a non clonal calls file
+awk '$119 == "0/1" || $119 == "1/1"' all_nc_variants.tsv | cut -f1-5 | sort | uniq -c | awk '$1==1' | cut -c9- | sort > one_cell
+
+grep -f one_cell all_nc_variants.tsv > non_clonal_candidates.tsv
 
 ## calculate allele frequency for each call
 awk '{gsub(",","\t",$116)}1' non_clonal_candidates.tsv | sed 's/ /\t/g' | awk '{gsub("0","0.000001",$117)}1' | sed 's/ /\t/g' | awk '$118=$117/($116+$117)' | sed 's/ /\t/g' | awk '$123 = $1"_"$2"_"$3"_"$4"_"$5' | sed 's/ /\t/g'  > nc_all_variants_AF.tsv
@@ -417,7 +422,7 @@ grep -f nc_final_sites *_joint_germline_merged_extract_snp.hg38_multianno.tsv | 
 
 ## add back header
 head -n1 *_joint_germline_merged_extract_snp.hg38_multianno.tsv > header
-cat header final_clonal_somatic_calls_pre.tsv >  01_final_non_clonal_somatic_calls.tsv
+cat header final_non_clonal_somatic_calls_pre.tsv >  01_final_non_clonal_somatic_calls.tsv
 
 
 NC_TSV_NAME="non_clonal_calls"
@@ -432,6 +437,13 @@ sbatch -c 2 --mem=32G -p cgawad --time=24:00:00 -e $STD_ERR_OUT_DIR/%A_${TSV_NAM
 #awk '$33 > 0' temp_mq40.tsv > 01_all_mutect_germline_included.tsv
 
 mv all_variants.tsv 01_all_variants.tsv
+
+## this file is very big but creates a conveniently named germline file with all mutation calls for the user to look through, might have a
+## header missmatch problem tho
+
+cat indel_header > 01_all_germline_snp_indel.tsv 
+cat *_joint_germline_merged_extract_*.hg38_multianno.tsv >> 01_all_germline_snp_indel.tsv
+
 
 ####### filter for clonal indels
 
