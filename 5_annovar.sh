@@ -366,7 +366,7 @@ grep -f final_sites *_joint_germline_merged_extract_snp.hg38_multianno.tsv | gre
 
 ## add back header
 head -n1 *_joint_germline_merged_extract_snp.hg38_multianno.tsv > header
-cat header final_clonal_somatic_calls_pre.tsv >  final_clonal_somatic_calls.tsv
+cat header final_clonal_somatic_calls_pre.tsv >  01_final_clonal_somatic_calls.tsv
 
 
 ##### filter for final indel somatic calls
