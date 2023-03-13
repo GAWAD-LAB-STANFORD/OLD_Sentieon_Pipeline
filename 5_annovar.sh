@@ -366,7 +366,7 @@ grep -f final_sites *_joint_germline_merged_extract_snp.hg38_multianno.tsv | gre
 
 ## add back header
 head -n1 *_joint_germline_merged_extract_snp.hg38_multianno.tsv > header
-cat header final_clonal_somatic_calls_pre.tsv >  final_clonal_somatic_calls.tsv
+cat header final_clonal_somatic_calls_pre.tsv >  01_final_clonal_somatic_calls.tsv
 
 
 ##### filter for final indel somatic calls
@@ -468,8 +468,8 @@ I_TSV_NAME="All_indel_calls"
 
 sbatch -c 2 --mem=32G -p cgawad --time=24:00:00 -e $STD_ERR_OUT_DIR/%A_${TSV_NAME}_sigprofile_%x.err -o $STD_ERR_OUT_DIR/%A_${TSV_NAME}_sigprofile_%x.out ${SCRIPT_DIR}/Scan2_SigProfiler.sh --tsv 01_final_clonal_indel_calls.tsv --script_dir ${SCRIPT_DIR} --results_dir ${RESULTS_DIR} --project ${I_TSV_NAME}
 
-grep athogenic *final.tsv > known_pathogenic.tsv
-head -n1 *snp*final.tsv > header2
+grep athogenic *_multianno.tsv > known_pathogenic.tsv
+head -n1 *snp**_multianno.tsv > header2
 cat header2 known_pathogenic.tsv > 01_germline_known_pathogenic.tsv
 
 ### run deconstructSigs for clonal and non-clonal snv calls, note if something errored in scan2 doing this u have to fix it here too

@@ -567,6 +567,8 @@ if [ $STEP -eq 15 ]; then
                 echo "--only_step argument given, exiting"
                 exit
 	    fi
+	
+		### right now just skipping scan2, run seperately for now until figure out how to get to work with EXOME
 		sbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) -J $PROJECT \
 		    -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
 		    ${PIPELINE_DIR}/submit_all.sh --step3 ${OPTIONS[@]}

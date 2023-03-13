@@ -445,19 +445,20 @@ if [ $STEP -eq 1 ]; then
 
 
 	#get cross samples for panel, note that they need the correct naming convention or things will be wonky
-	#will need to change this to not have specific name after testing, dep on what dr. gawad wants can just change this to use 1 cross sample and 1 bulk 
-	CROSS_BAM_NAMES=$(find $CROSS_SAMPLE_DIR -maxdepth 1 -name "*.bam" -not -name "*bulk*" -exec basename {} \;)
+	#will need to change this to not have specific name after testing, dep on what dr. gawad wants can just change this to use 1 cross sample and 1 bulk
+	if [ -n $CROSS_SAMPLE_DIR ]; then 
+		CROSS_BAM_NAMES=$(find $CROSS_SAMPLE_DIR -maxdepth 1 -name "*.bam" -not -name "*bulk*" -exec basename {} \;)
 
-	for i in ${CROSS_BAM_NAMES}; do
-		echo "d2,${i%.bqsr.marked.bam},SC" >> cross.csv
-	done
+		for i in ${CROSS_BAM_NAMES}; do
+			echo "d2,${i%.bqsr.marked.bam},SC" >> cross.csv
+		done
 
-	grep -vwE "bulk" cross.csv >> metadata.csv
+		grep -vwE "bulk" cross.csv >> metadata.csv
 
-	bulk=$(find $CROSS_SAMPLE_DIR -maxdepth 1 -name "bulk*.bam" -exec basename {} \;)
+		bulk=$(find $CROSS_SAMPLE_DIR -maxdepth 1 -name "bulk*.bam" -exec basename {} \;)
 
-	echo "d2,${bulk%.bqsr.marked.bam},bulk" >> metadata.csv
-
+		echo "d2,${bulk%.bqsr.marked.bam},bulk" >> metadata.csv
+	fi
 
 	#cross sample panel will be off if bulk is not lower case in bam names
 	#CROSS_SAMPLE_NAMES=$(find $CROSS_SAMPLE_BAMS -maxdepth 1 -name "*.bam" ! -name "*bulk*" -exec basename {} \;)
@@ -543,8 +544,8 @@ echo "### Running call_mutations SAMPLE: $SAMPLE_NAME Time: $(date) ###" >> $SCA
 #changed some core numbers (besides abmodel-n-cores) to hopefully make scan2 run smoother and also use all cores on cluster if posisble, get
 #rid of digest_depth_ncores and genotype_n_cores if this breaks stuff
     scan2 config \
-	--analysis call_mutations 
-	--eagle-refpanel "/oak/stanford/groups/cgawad/Reference_Files/GATK_Resource_Bundle_hg38/eagle_1000g_panel" \
+	--analysis call_mutations \
+ 	--eagle-refpanel "/oak/stanford/groups/cgawad/Reference_Files/GATK_Resource_Bundle_hg38/eagle_1000g_panel" \
 	--eagle-genmap "/oak/stanford/groups/cgawad/Reference_Files/GATK_Resource_Bundle_hg38/genetic_map_hg38_withX.txt.gz" \
 	--verbose \
 	--genome 'hg38' \
@@ -623,6 +624,7 @@ if [ $STEP -eq 3 ];then
 		RDA="${SAMPLE_DIR}/scan2_object.rda"
 		echo "rda is ${RDA}"
 		SAMPLE_NAME=$(basename $SAMPLE_DIR)
+		echo "sample name is: ${SAMPLE_NAME}"
 		if [ ${SAMPLE_NAME} != ${NORMAL_SAMPLE_NAME} ]; then
 			#RDA="$RESULTS_DIR/$SCAN2_RESULTS/call_mutations/${SAMPLE%.realigned_deduped_sorted.bam}/scan2_object.rda"
 			TEMP=${RDA/#/--scan2-object }

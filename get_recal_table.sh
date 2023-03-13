@@ -5,8 +5,8 @@
 #SBATCH --partition=cgawad
 #SBATCH --nodes=1
 #SBATCH --cpus-per-task=4
-#SBATCH --mem=4G
-#SBATCH --error=/scratch/users/sschulz/H1_cell_test/get_recal_table.err
+#SBATCH --mem=32G
+#SBATCH --error=/scratch/users/sschulz/test_2021_PTA/get_recal_table.err
 #SBATCH --mail-type=ALL
 #SBATCH --mail-user=sschulz@stanford.edu
 
@@ -19,28 +19,16 @@ REFERENCE_DIR="/oak/stanford/groups/cgawad/Reference_Files"
 REF_FASTA="${REFERENCE_DIR}/GATK_Resource_Bundle_hg38/Homo_sapiens_assembly38.fasta"
 NUMBER_THREADS=16
 
-while [ "$1" != "" ]; do
-    case $1 in
+REFERENCE_DIR="/oak/stanford/groups/cgawad/Reference_Files"
+REF_FASTA="${REFERENCE_DIR}/GATK_Resource_Bundle_hg38/Homo_sapiens_assembly38.fasta"
+sentieon driver -t 16 -r $REF_FASTA \
+            -i SJETV024_G_exome_sub_sample.realigned_deduped_sorted.bam --algo QualCal SJETV024_G_exome_sub_sample.realigned_deduped_sorted_recal_data.table
 
-        --results-dir )     shift
-                            RESULTS_DIR=$1
-                            ;;
- 
-    esac
-    shift
-done
 
-cd $RESULTS_DIR
+sentieon driver -t 16 -r $REF_FASTA \
+            -i TB_04_2364_1_exome_sub_sample.realigned_deduped_sorted.bam --algo QualCal TB_04_2364_1_exome_sub_sample.realigned_deduped_sorted_recal_data.table
 
-##ONLY RUN THIS IF YOU ARE SURE THE BAM FILES ARE REALIGNED AND DEDUPED ALREADY
 
-for sample in $RESULTS_DIR/*.bam; do
-	SAMPLE=$(basename $sample)
-	SAMPLE=${SAMPLE%.realigned_deduped_sorted.bam}
-	sentieon driver -t $NUMBER_THREADS -r $REF_FASTA \
-            -i $sample --algo QualCal ${SAMPLE}_recal_data.table
-
-done
 #csv should be unecessary bug can edit this to get it later
 
 #sentieon driver -t $NUMBER_THREADS --algo QualCal --plot \
