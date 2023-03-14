@@ -9,7 +9,9 @@
 
 #PIPELINE_DIR="$( cd "$( dirname "$0" )" && pwd )"
 
-PIPELINE_DIR="/oak/stanford/groups/cgawad/Scripts/Sentieon_Pipeline"
+
+##YOU HAVE TO CHANGE THIS FOR SENTIEON TO WORK WHEN MERIGING!!!! CHANGE LINE BELOW WHEN MERGING!!!
+PIPELINE_DIR="/oak/stanford/groups/cgawad/Scripts/Test_Sentieon_Pipeline"
 HELP="\
 Purpose: \n\t\
     This pipeline is built to run Sentieon \n\n\
@@ -372,6 +374,7 @@ fi
 
 #Output description of options used to pipeline status
 TEMP_PIPELINE_DIR="$( cd "$( dirname "$0" )" && pwd )"
+echo TEMP PIPELINE DIR IS ${TEMP_PIPELINE_DIR}
 PIPELINE_STATUS=${STD_ERR_OUT_DIR}/${PROJECT}_pipeline_status.txt
 cd $RESULTS_DIR
 if [ "$TEMP_PIPELINE_DIR" = "$PIPELINE_DIR" ]; then
@@ -605,7 +608,7 @@ if [ $STEP -eq 2 ]; then
 		INTERVAL_LIST="${REFERENCE_DIR}/GATK_Resource_Bundle_hg38/xgen-exome-research-panel_targets_grch38_n22chr_noXYUns.interval_list"
 		TARGETS_BED="${REFERENCE_DIR}/GATK_Resource_Bundle_hg38/xgen-exome-research-panel-targets_grch38_3col_autosomes_SCAN2.bed"
 	fi
-	sbatch --time=7-00:00:00 --parsable -e $STD_ERR_OUT_DIR/%A_scan2_%x.err -o $STD_ERR_OUT_DIR/%A_scan2_%x.out ${PIPELINE_DIR}/2_scan2.sh --project $PROJECT --results_dir $RESULTS_DIR --genome_version $ANNOVAR_GENOME_VERSION --script_dir $SCRIPT_DIR --sample_prefix $SAMPLE_PREFIX --normal_path $NORMAL_PATH --sample_string $TEMP_SAMPLES_STRING --vcf_path $VCF_PATH --std_err_out $STD_ERR_OUT_DIR --normal_name $NORMAL_SAMPLE_NAME --cross_dir $CROSS_SAMPLE_DIR --pipeline_dir $PIPELINE_DIR --final_dir $FINAL_DIR --targeted $TARGETED --targets_bed $TARGETS_BED --interval_list $INTERVAL_LIST --annovar_dir $ANNOVAR_DIR --email $EMAIL --skip_panel $SKIP_PANEL
+	sbatch --time=7-00:00:00 --parsable -e $STD_ERR_OUT_DIR/%A_scan2_%x.err -o $STD_ERR_OUT_DIR/%A_scan2_%x.out ${PIPELINE_DIR}/2_scan2.sh --project $PROJECT --results_dir $RESULTS_DIR --genome_version $ANNOVAR_GENOME_VERSION --script_dir $SCRIPT_DIR --sample_prefix $SAMPLE_PREFIX --normal_path $NORMAL_PATH --sample_string $TEMP_SAMPLES_STRING --vcf_path $VCF_PATH --std_err_out $STD_ERR_OUT_DIR --normal_name $NORMAL_SAMPLE_NAME  --pipeline_dir $PIPELINE_DIR --final_dir $FINAL_DIR --targeted $TARGETED --targets_bed $TARGETS_BED --interval_list $INTERVAL_LIST --annovar_dir $ANNOVAR_DIR --email $EMAIL --skip_panel $SKIP_PANEL --cross_dir $CROSS_SAMPLE_DIR
  	#sbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) -J $PROJECT \
         #            -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
         #            ${PIPELINE_DIR}/submit_all.sh --step3 ${OPTIONS[@]} --array=1-${TEMP_JOB_COUNT}

@@ -156,6 +156,9 @@ while [ "$1" != "" ]; do
     shift
 done
 
+echo YOU ARE USING TEST SCAN2 PIPELINE!!!!!
+
+
 #del after debugging
 
 #OPTIONS=()
@@ -190,9 +193,11 @@ OPTIONS="${OPTIONS} --interval_list $INTERVAL_LIST"
 OPTIONS="${OPTIONS} --pipeline_dir $PIPELINE_DIR"
 OPTIONS="${OPTIONS} --annovar_dir $ANNOVAR_DIR"
 OPTIONS="${OPTIONS} --email $EMAIL"
-OPTIONS="${SKIP_PANEL} --skip_panel $SKIP_PANEL"
-PIPELINE_DIR="/oak/stanford/groups/cgawad/Scripts/Sentieon_Pipeline"
+OPTIONS="${OPTIONS} --skip_panel $SKIP_PANEL"
 
+
+
+echo AT START OPTIONS ARE ${OPTIONS}
 if [ $TARGETED -eq 1 ];then
 	INTERVAL_LIST=$INTERVAL_LIST
 	REGIONS_BED=$TARGETS_BED
@@ -220,7 +225,7 @@ export SENTIEON_INSTALL_DIR=/share/software/user/restricted/sentieon/202112.01/ 
 export SENTIEON_LICENSE=license4.stanford.edu:5443 #your license file location
 
 export R_LIBS="/home/groups/cgawad/R_libs"
-
+echo "PIPELINE DIR IS ${PIPELINE_DIR}"
 echo "normal_sample is ${NORMAL_SAMPLE_NAME}"
 echo "resutls_dir is ${RESULTS_DIR}"
 echo "cross_dir is ${CROSS_SAMPLE_DIR}"
@@ -279,28 +284,31 @@ for i in ${SC_BAMS[@]}; do
 done
 
 echo $SCAN2_BAM_ARGS
+if [ $SKIP_PANEL -eq 0 ]; then
+	#need to call variants from another donor to do proper indel calling
+	CROSS_BAMS=$(find $CROSS_SAMPLE_DIR -maxdepth 1 -name "*.bam" -not -name "*bulk*")
 
-#need to call variants from another donor to do proper indel calling
-CROSS_BAMS=$(find $CROSS_SAMPLE_DIR -maxdepth 1 -name "*.bam" -not -name "*bulk*")
+	echo "cross_bams is ${CROSS_BAMS}"
 
-echo "cross_bams is ${CROSS_BAMS}"
+	CROSS_BAM_ARGS=""
 
-CROSS_BAM_ARGS=""
+	for i in ${CROSS_BAMS[@]}; do
+		echo "arg is ${i}"
+		TEMP=${i/#/--sc-bam }
+		CROSS_BAM_ARGS="${CROSS_BAM_ARGS} ${TEMP}"
+	done
 
-for i in ${CROSS_BAMS[@]}; do
-        echo "arg is ${i}"
-        TEMP=${i/#/--sc-bam }
-        CROSS_BAM_ARGS="${CROSS_BAM_ARGS} ${TEMP}"
-done
+	echo $CROSS_BAM_ARGS
 
-echo $CROSS_BAM_ARGS
-
-BAM_ARGS=""
-SCAN2_ARGS="${SCAN2_BAM_ARGS} ${CROSS_BAM_ARGS}"
-BAM_ARGS=$(echo ${SCAN2_ARGS} | sed 's/--sc-bam/-i/g')
-echo "bam_args is ${BAM_ARGS}"
-BAM_ARGS=${BAM_ARGS}
-
+	BAM_ARGS=""
+	SCAN2_ARGS="${SCAN2_BAM_ARGS} ${CROSS_BAM_ARGS}"
+	BAM_ARGS=$(echo ${SCAN2_ARGS} | sed 's/--sc-bam/-i/g')
+	echo "bam_args is ${BAM_ARGS}"
+	BAM_ARGS=${BAM_ARGS}
+else
+	BAM_ARGS=$(echo ${SCAN2_ARGS} | sed 's/--sc-bam/-i/g')
+	BAM_ARGS=${SCAN2_ARGS}
+fi
 TEMP=$(echo ${BAM_ARGS} | sed 's/ -i /:/g')
 BAM_SAMPLE_STRING=$(echo ${TEMP} | sed 's/-i //')
 
@@ -391,8 +399,10 @@ if [ $STEP -eq 0 ]; then
         fi
 
 	if [ ! -z $DEPENDENCIES ]; then
+		echo OPTIONS ARE ${OPTIONS}
         	sbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) --partition=cgawad -e $STD_ERR_OUT_DIR/%A_scan2_stepJ_%x.err -o $STD_ERR_OUT_DIR/%A_scan2_stepJ_%x.out --time=5-00:00:00 --wrap "sh $PIPELINE_DIR/2_scan2.sh --stepJ ${OPTIONS}"
 	else
+		echo OPTIONS ARE ${OPTIONS}
 		sbatch --partition=cgawad -e $STD_ERR_OUT_DIR/%A_scan2_stepJ_%x.err -o $STD_ERR_OUT_DIR/%A_scan2_stepJ_%x.out --time=5-00:00:00 --wrap "sh $PIPELINE_DIR/2_scan2.sh --stepJ ${OPTIONS}"
 
 	fi
