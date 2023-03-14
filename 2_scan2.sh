@@ -80,6 +80,7 @@ TARGETED=0
 #CHANGE AFTER TESTING PELASPLEASE
 STEP=0
 EMAIL=0
+SKIP_PANEL=1
 while [ "$1" != "" ]; do
     case $1 in
         --project )         shift
@@ -109,9 +110,9 @@ while [ "$1" != "" ]; do
 	--std_err_out )     shift
 			    STD_ERR_OUT_DIR=$1
 			    ;;
-#	--pipeline_dir )    shift
-#			    PIPELINE_DIR=$1
-#			    ;;
+	--pipeline_dir )    shift
+			    PIPELINE_DIR=$1
+			    ;;
 	--final_dir )       shift
 			    FINAL_DIR=$1
 			    ;;
@@ -148,6 +149,9 @@ while [ "$1" != "" ]; do
 	--email )	    shift
 			    EMAIL=$1
 			    ;;
+	--skip_panel )      shift
+			    SKIP_PANEL=$1
+			    ;;
     esac
     shift
 done
@@ -183,9 +187,10 @@ OPTIONS="${OPTIONS} --cross_dir $CROSS_SAMPLE_DIR"
 OPTIONS="${OPTIONS} --targeted $TARGETED"
 OPTIONS="${OPTIONS} --targets_bed $TARGETS_BED"
 OPTIONS="${OPTIONS} --interval_list $INTERVAL_LIST"
-#OPTIONS="${OPTIONS} --pipeline_dir $PIPELINE_DIR"
+OPTIONS="${OPTIONS} --pipeline_dir $PIPELINE_DIR"
 OPTIONS="${OPTIONS} --annovar_dir $ANNOVAR_DIR"
 OPTIONS="${OPTIONS} --email $EMAIL"
+OPTIONS="${SKIP_PANEL} --skip_panel $SKIP_PANEL"
 PIPELINE_DIR="/oak/stanford/groups/cgawad/Scripts/Sentieon_Pipeline"
 
 if [ $TARGETED -eq 1 ];then
@@ -333,7 +338,7 @@ echo "### Running Sentieon SAMPLE: $PROJECT  ### - START: $(date)" >> $SCAN2_STA
 #scan2 -d "${SCAN2_RESULTS}" init
 
 if [ $STEP -eq 0 ]; then
-	if [[ $EMAIL -eq 1 ]]; then
+	if [ $EMAIL -eq 1 ]; then
                 # Email the user when the job is started if --email flag was set in submit_all
                 echo "Scan2 job for ${PROJECT} has started, with job name: ${SLURM_JOB_NAME}, start time: ${SLURM_JOB_START_TIME}. Please see ${PROJECT} folders std_err_out folder for more details. " | mailx -s "Scan2 job for ${PROJECT}:${SLURM_JOB_ID} has started" "${USER}@stanford.edu"
         fi
@@ -394,7 +399,7 @@ if [ $STEP -eq 0 ]; then
 
 fi
 
-if [ $STEP -eq 15 ];then
+if [ $STEP -eq 15 ]; then
 
 	#RESULTS_DIR=$1
 	#REFERENCE_DIR=$2
@@ -417,7 +422,7 @@ if [ $STEP -eq 15 ];then
 
 fi
 
-if [ $STEP -eq 1 ]; then
+if [ $STEP -eq 1 ] && [ $SKIP_PANEL -eq 0 ]; then
 	#no clue why we lost the hc_raw.mmq60.vcf and i hate that it randomly gets deleted so copy it into a backup here
 	cp $GATK_VCF $RESULTS_DIR/$SCAN2_RESULTS/gatk/BACKUP_hc_raw.mmq60.vcf
 
@@ -506,6 +511,10 @@ DEPENDENCIES=( $(sbatch --time=7-00:00:00 -p cgawad scan2 run --joblimit 95 --sn
 
 
 	sbatch --partition=cgawad -e $STD_ERR_OUT_DIR/%A_scan2_step2_%x.err -o $STD_ERR_OUT_DIR/%A_scan2_step2_%x.out --time=5-00:00:00 --dependency=afterany:$( echo "${DEPENDENCIES}" ) --job-name="step2" --wrap "sh $PIPELINE_DIR/2_scan2.sh --step2 ${OPTIONS}"
+else
+ sbatch --partition=cgawad -e $STD_ERR_OUT_DIR/%A_scan2_step2_%x.err -o $STD_ERR_OUT_DIR/%A_scan2_step2_%x.out --time=5-00:00:00 --dependency=afterany:$( echo "${DEPENDENCIES}" ) --job-name="step2" --wrap "sh $PIPELINE_DIR/2_scan2.sh --step2 ${OPTIONS}"
+
+
 
 fi
 
@@ -542,27 +551,48 @@ echo "### Running call_mutations SAMPLE: $SAMPLE_NAME Time: $(date) ###" >> $SCA
 
 #changed some core numbers (besides abmodel-n-cores) to hopefully make scan2 run smoother and also use all cores on cluster if posisble, get
 #rid of digest_depth_ncores and genotype_n_cores if this breaks stuff
-    scan2 config \
-	--analysis call_mutations 
-	--eagle-refpanel "/oak/stanford/groups/cgawad/Reference_Files/GATK_Resource_Bundle_hg38/eagle_1000g_panel" \
-	--eagle-genmap "/oak/stanford/groups/cgawad/Reference_Files/GATK_Resource_Bundle_hg38/genetic_map_hg38_withX.txt.gz" \
-	--verbose \
-	--genome 'hg38' \
-	--phaser "eagle" \
-	--gatk "gatk3_joint" \
-	--ref $REF_FASTA \
-	--abmodel-n-cores 10 \
-	--digest_depth_n_cores 14 \
-	--genotype_n_cores 14 \
-	--dbsnp $DBSNP_VCF \
-	--bulk-bam $NORMAL_BAM_PATH \
-	--gatk-vcf $GATK_VCF \
-	--cross-sample-panel $CROSS_SAMPLE_PANEL \
-	--regions-file $REGIONS_BED \
-	$SCAN2_BAM_ARGS 
+	if [ $SKIP_PANEL -eq 0 ]; then
+	    scan2 config \
+		--analysis call_mutations 
+		--eagle-refpanel "/oak/stanford/groups/cgawad/Reference_Files/GATK_Resource_Bundle_hg38/eagle_1000g_panel" \
+		--eagle-genmap "/oak/stanford/groups/cgawad/Reference_Files/GATK_Resource_Bundle_hg38/genetic_map_hg38_withX.txt.gz" \
+		--verbose \
+		--genome 'hg38' \
+		--phaser "eagle" \
+		--gatk "gatk3_joint" \
+		--ref $REF_FASTA \
+		--abmodel-n-cores 10 \
+		--digest_depth_n_cores 14 \
+		--genotype_n_cores 14 \
+		--dbsnp $DBSNP_VCF \
+		--bulk-bam $NORMAL_BAM_PATH \
+		--gatk-vcf $GATK_VCF \
+		--cross-sample-panel $CROSS_SAMPLE_PANEL \
+		--regions-file $REGIONS_BED \
+		$SCAN2_BAM_ARGS 
 
-	scan2 validate
+		scan2 validate
+	else
+		scan2 config \
+                --analysis call_mutations
+                --eagle-refpanel "/oak/stanford/groups/cgawad/Reference_Files/GATK_Resource_Bundle_hg38/eagle_1000g_panel" \
+                --eagle-genmap "/oak/stanford/groups/cgawad/Reference_Files/GATK_Resource_Bundle_hg38/genetic_map_hg38_withX.txt.gz" \
+                --verbose \
+                --genome 'hg38' \
+                --phaser "eagle" \
+                --gatk "gatk3_joint" \
+                --ref $REF_FASTA \
+                --abmodel-n-cores 10 \
+                --digest_depth_n_cores 14 \
+                --genotype_n_cores 14 \
+                --dbsnp $DBSNP_VCF \
+                --bulk-bam $NORMAL_BAM_PATH \
+                --gatk-vcf $GATK_VCF \
+                --regions-file $REGIONS_BED \
+                $SCAN2_BAM_ARGS
 
+                scan2 validate	
+	fi
 #--regions-file $INTERVAL_LIST \
 #uncomment this after testing mutrescue
 #--mem={resources.mem} <--- put this back in cluster sbatch args if stuff breaks

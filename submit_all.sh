@@ -48,6 +48,7 @@ SKIP_QC=0
 ONLY_STEP=0
 TEST_SCAN2=0
 EMAIL=0
+SKIP_PANEL=1
 while [ "$1" != "" ]; do
     case $1 in
         -h | --help )           echo -e $HELP
@@ -177,6 +178,9 @@ while [ "$1" != "" ]; do
 	--test_scan2 ) 		TEST_SCAN2=1
 				;;
 	--email ) 		EMAIL=1
+				;;
+	--skip_panel ) 		shift
+				SKIP_PANEL=$1
 				;;
     esac
     shift
@@ -337,6 +341,10 @@ fi
 if [ $EMAIL -eq 1 ]; then
     OPTIONS+=( "--email" )
 fi
+if [ $SKIP_PANEL -eq 0 ]; then
+    OPTIONS+=( "--skip_panel 0" )
+fi
+
 
 if [ $STEP -eq 0 ] && [ -z $RUN_DIR ]; then
     STEP=1
@@ -597,7 +605,7 @@ if [ $STEP -eq 2 ]; then
 		INTERVAL_LIST="${REFERENCE_DIR}/GATK_Resource_Bundle_hg38/xgen-exome-research-panel_targets_grch38_n22chr_noXYUns.interval_list"
 		TARGETS_BED="${REFERENCE_DIR}/GATK_Resource_Bundle_hg38/xgen-exome-research-panel-targets_grch38_3col_autosomes_SCAN2.bed"
 	fi
-	sbatch --time=7-00:00:00 --parsable -e $STD_ERR_OUT_DIR/%A_scan2_%x.err -o $STD_ERR_OUT_DIR/%A_scan2_%x.out ${PIPELINE_DIR}/2_scan2.sh --project $PROJECT --results_dir $RESULTS_DIR --genome_version $ANNOVAR_GENOME_VERSION --script_dir $SCRIPT_DIR --sample_prefix $SAMPLE_PREFIX --normal_path $NORMAL_PATH --sample_string $TEMP_SAMPLES_STRING --vcf_path $VCF_PATH --std_err_out $STD_ERR_OUT_DIR --normal_name $NORMAL_SAMPLE_NAME --cross_dir $CROSS_SAMPLE_DIR --pipeline_dir $PIPELINE_DIR --final_dir $FINAL_DIR --targeted $TARGETED --targets_bed $TARGETS_BED --interval_list $INTERVAL_LIST --annovar_dir $ANNOVAR_DIR --email $EMAIL
+	sbatch --time=7-00:00:00 --parsable -e $STD_ERR_OUT_DIR/%A_scan2_%x.err -o $STD_ERR_OUT_DIR/%A_scan2_%x.out ${PIPELINE_DIR}/2_scan2.sh --project $PROJECT --results_dir $RESULTS_DIR --genome_version $ANNOVAR_GENOME_VERSION --script_dir $SCRIPT_DIR --sample_prefix $SAMPLE_PREFIX --normal_path $NORMAL_PATH --sample_string $TEMP_SAMPLES_STRING --vcf_path $VCF_PATH --std_err_out $STD_ERR_OUT_DIR --normal_name $NORMAL_SAMPLE_NAME --cross_dir $CROSS_SAMPLE_DIR --pipeline_dir $PIPELINE_DIR --final_dir $FINAL_DIR --targeted $TARGETED --targets_bed $TARGETS_BED --interval_list $INTERVAL_LIST --annovar_dir $ANNOVAR_DIR --email $EMAIL --skip_panel $SKIP_PANEL
  	#sbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) -J $PROJECT \
         #            -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
         #            ${PIPELINE_DIR}/submit_all.sh --step3 ${OPTIONS[@]} --array=1-${TEMP_JOB_COUNT}

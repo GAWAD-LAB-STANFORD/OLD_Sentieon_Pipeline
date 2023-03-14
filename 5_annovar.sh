@@ -100,8 +100,8 @@ mkdir -p `pwd`/tmp10
             --max-gaussians 4 -R $REF_FASTA #--rscript-file "${SNP_PREFIX}.merged.snp.recal_plots.R"
 
 	 gatk --java-options "-XX:+UseParallelGC -XX:ParallelGCThreads=4 -Xmx16G -Xms16G -Djava.io.tmpdir=`pwd`/tmp8" VariantRecalibrator \
-            -V $VCF_FILE -O ${SNP_PREFIX}.merged.indel.recal \
-            --tranches-file ${SNP_PREFIX}.merged.indel.recal.tranches \
+            -V $VCF_FILE -O ${INDEL_PREFIX}.merged.indel.recal \
+            --tranches-file ${INDEL_PREFIX}.merged.indel.recal.tranches \
             --resource:mills,known=false,training=true,truth=true,prior=12.0 $MILLS_VCF \
             --resource:axiomPoly,known=false,training=true,truth=false,prior=10 $AXIOM_VCF \
             --resource:dbsnp,known=true,training=false,truth=false,prior=2.0 $DBSNP_VCF \
@@ -133,8 +133,8 @@ mkdir -p `pwd`/tmp10
             --max-gaussians 4 -R $REF_FASTA #--rscript-file "${SNP_PREFIX}.merged.snp.recal_plots.R"
 
         gatk --java-options "-XX:+UseParallelGC -XX:ParallelGCThreads=4 -Xmx16G -Xms16G -Djava.io.tmpdir=`pwd`/tmp8" VariantRecalibrator \
-            -V $VCF_FILE -O ${SNP_PREFIX}.merged.indel.recal \
-            --tranches-file ${SNP_PREFIX}.merged.indel.recal.tranches \
+            -V $VCF_FILE -O ${INDEL_PREFIX}.merged.indel.recal \
+            --tranches-file ${INDEL_PREFIX}.merged.indel.recal.tranches \
             --resource:mills,known=false,training=true,truth=true,prior=12.0 $MILLS_VCF \
             --resource:axiomPoly,known=false,training=true,truth=false,prior=10 $AXIOM_VCF \
             --resource:dbsnp,known=true,training=false,truth=false,prior=2.0 $DBSNP_VCF \
@@ -160,7 +160,7 @@ if [ -s ${PROJECT}.merged.indel.recal.tranches ]; then
       gatk --java-options "-XX:+UseParallelGC -XX:ParallelGCThreads=4 -Xmx16G -Xms16G -Djava.io.tmpdir=`pwd`/tmp9" ApplyVQSR \
         -R $REF_FASTA -V $VCF_FILE -O ${SNP_PREFIX}.merged.indel_vqsr.vcf.gz \
         --ts-filter-level $TRANCHE --tranches-file ${SNP_PREFIX}.merged.indel.recal.tranches \
-        --recal-file ${SNP_PREFIX}.merged.indel.recal -mode INDEL
+        --recal-file ${INDEL_PREFIX}.merged.indel.recal -mode INDEL
 
 else
 
@@ -260,6 +260,7 @@ export PATH=${PYTHON_LIBS}:$PATH
 export PYTHONPATH=${PYTHON_LIBS_SITE_PACKAGES}:$PYTHONPATH
 
 ## this was a workaround to calculate the VAF we wanted in the old script, leaving it in for posterity but prob not exactly what you want now
+## now tho we'll want a way to calculate VAF probably right? currently this pipeline doesn't do that for you
 #python3 ${SCRIPT_DIR}/split_add_VAF.py \
 #    -i ${RESULTS_DIR}/${SNP_EXTRACT}.${ANNOVAR_GENOME_VERSION}_multianno.tsv \
 #    -o ${RESULTS_DIR}/${SNP_EXTRACT}.${ANNOVAR_GENOME_VERSION}_multianno.final.tsv
@@ -372,24 +373,30 @@ cat header final_clonal_somatic_calls_pre.tsv >  01_final_clonal_somatic_calls.t
 ##### filter for final indel somatic calls
 ### Pull out sites from somatic file with 10 reads and AF>0.4
 awk '$126>0.4 && $127>9' *_svc_merged_extract_indel.hg38_multianno.tsv | cut -f1-5  | sort > indel_candidates
-#this only pulls snp's is that okay?
 ## pull Mutect calls out of GATK file
 grep -f indel_candidates *_joint_germline_merged_extract_indel.hg38_multianno.tsv > all_indel_variants.tsv
 ## find sites with >1 sample called
-awk '$119 == "0/1" || $119 == "1/1"' all_indel_variants.tsv | cut -f1-5 | sort | uniq -c | awk '$1>1' | cut -c9- | sort > multiple_indel_cells
+awk '$114 == "0/1" || $114 == "1/1"' all_indel_variants.tsv | cut -f1-5 | sort | uniq -c | awk '$1>1' | cut -c9- | sort > multiple_indel_cells
 ## pull out calls with >1 sample called
+##DP FOR INDELS IS col 112, but for SNPs its 117, 
 grep -f multiple_indel_cells all_indel_variants.tsv > indel_candidates.tsv
-## calculate allele frequency for each call
-awk '{gsub(",","\t",$116)}1' indel_candidates.tsv | sed 's/ /\t/g' | awk '{gsub("0","0.000001",$117)}1' | sed 's/ /\t/g' | awk '$118=$117/($116+$117)' | sed 's/ /\t/g' | awk '$123 = $1"_"$2"_"$3"_"$4"_"$5' | sed 's/ /\t/g'  > all_indels_AF.tsv
+## calculate allele frequency for each call, 
+## SNPS: 116=AD, 117=DP, 118=GQ
+##INDELS: 111=AD, 112=DP, 113=GQ
+## awk '{gsub(",","\t",$116)}1' candidates.tsv | sed 's/ /\t/g' | awk '{gsub("0","0.000001",$117)}1' | sed 's/ /\t/g' | awk '$118=$117/($116+$117)' | sed 's/ /\t/g' | awk '$123 = $1"_"$2"_"$3"_"$4"_"$5' | sed 's/ /\t/g'  > all_variants_AF.tsv 
+awk '{gsub(",","\t",$111)}1' indel_candidates.tsv | sed 's/ /\t/g' | awk '{gsub("0","0.000001",$112)}1' | sed 's/ /\t/g' | awk '$113=$112/($111+$112)' | sed 's/ /\t/g' | awk '$118 = $1"_"$2"_"$3"_"$4"_"$5' | sed 's/ /\t/g'  > all_indels_AF.tsv
+
 ## calculate average allele frequency by location and base change
-awk '$120 == "0/1" || $120 == "1/1"' all_indels_AF.tsv | sed 's/ /\t/g' | awk '{seen[$123]+=$118; count[$123]++} END{for (x in seen)print x, seen[x]/count[x]}' | sed 's/ /\t/g' > clonal_indel_calls_pre.tsv
+awk '$115 == "0/1" || $115 == "1/1"' all_indels_AF.tsv | sed 's/ /\t/g' | awk '{seen[$118]+=$113; count[$118]++} END{for (x in seen)print x, seen[x]/count[x]}' | sed 's/ /\t/g' > clonal_indel_calls_pre.tsv
 ## keep calls with average AF > 0.4 in called cells
 awk '$2 > 0.4' clonal_indel_calls_pre.tsv | cut -f1 | sed 's/_/\t/g' > final_indel_sites
 ## pull out those sites and keep GATK pass
-grep -f final_indel_sites *_joint_germline_merged_extract_indel.hg38_multianno.tsv | grep PASS > final_clonal_indel_calls_pre.tsv
+## There's no PASS in the file? did VQSR not get performed on it?
+#grep -f final_indel_sites *_joint_germline_merged_extract_indel.hg38_multianno.tsv | grep PASS > final_clonal_indel_calls_pre.tsv
+grep -f final_indel_sites *_joint_germline_merged_extract_indel.hg38_multianno.tsv > final_clonal_indel_calls_pre.tsv
 ## add back header
 head -n1 *_joint_germline_merged_extract_indel.hg38_multianno.tsv > indel_header
-cat indel_header final_clonal_indel_calls_pre.tsv >  final_clonal_indel_calls.tsv
+cat indel_header final_clonal_indel_calls_pre.tsv >  01_final_clonal_indel_calls.tsv
 
 
 cat final_clonal_* > 01_final_clonal_snp_indel_calls.tsv
