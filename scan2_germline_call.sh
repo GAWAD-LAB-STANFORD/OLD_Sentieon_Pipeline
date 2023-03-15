@@ -41,9 +41,6 @@ while [ "$1" != "" ]; do
         --bam_args )        shift
                             BAM_ARGS=$1
                             ;;
-        --cross_dir )       shift
-                            CROSS_SAMPLE_DIR=$1
-                            ;;
 	--sample_string )   shift
 			    SAMPLE_STRING=$1
 			    ;;

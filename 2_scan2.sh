@@ -186,7 +186,9 @@ OPTIONS="${OPTIONS} --normal_path $NORMAL_BAM_PATH"
 OPTIONS="${OPTIONS} --std_err_out $STD_ERR_OUT_DIR"
 OPTIONS="${OPTIONS} --sample_string $SAMPLE_STRING"
 OPTIONS="${OPTIONS} --normal_name $NORMAL_SAMPLE_NAME"
-OPTIONS="${OPTIONS} --cross_dir $CROSS_SAMPLE_DIR"
+if [ ! -z $CROSS_SAMPLE_DIR ]; then 
+	OPTIONS="${OPTIONS} --cross_dir $CROSS_SAMPLE_DIR"
+fi
 OPTIONS="${OPTIONS} --targeted $TARGETED"
 OPTIONS="${OPTIONS} --targets_bed $TARGETS_BED"
 OPTIONS="${OPTIONS} --interval_list $INTERVAL_LIST"
@@ -306,12 +308,16 @@ if [ $SKIP_PANEL -eq 0 ]; then
 	echo "bam_args is ${BAM_ARGS}"
 	BAM_ARGS=${BAM_ARGS}
 else
-	BAM_ARGS=$(echo ${SCAN2_ARGS} | sed 's/--sc-bam/-i/g')
-	BAM_ARGS=${SCAN2_ARGS}
+	echo "SKIPPING ADDING CROSS PANEL FOR VARIANT CALLING"
+	BAM_ARGS=$(echo ${SCAN2_BAM_ARGS} | sed 's/--sc-bam/-i/g')
+	
 fi
+echo BAM ARGS BEFORE STEPS START IS ${BAM_ARGS}
+echo SCAN2 BAM ARGS FOR CALL MUTS BEFOER STEPS IS ${SCAN2_BAM_ARGS}
 TEMP=$(echo ${BAM_ARGS} | sed 's/ -i /:/g')
+echo TEMP IS ${TEMP}
 BAM_SAMPLE_STRING=$(echo ${TEMP} | sed 's/-i //')
-
+echo BAM SAMPLE STRING IS ${BAM_SAMPLE_STRING}
 BAM_NAMES=$(find $RESULTS_DIR -maxdepth 1 -name "${SAMPLE_PREFIX}*.realigned_deduped_sorted.bam" -not -name "${NORMAL_SAMPLE_NAME}*" -exec basename {} \;)
 
 
@@ -383,10 +389,10 @@ if [ $STEP -eq 0 ]; then
 		echo "temple string is: ${TEMP_SAMPLES_STRING}"
 		echo "dependencies are: ${DEPENDENCIES[*]}" 
 
+		echo "***STARTING VARIANT CALLING NOW***"
+                 DEPENDENCIES+=( $(sbatch --verbose --array=1-${TEMP_JOB_COUNT} --parsable -e ${STD_ERR_OUT_DIR}/%A_mmq1_sentieon_variant_call_scan2_%x.err -o ${STD_ERR_OUT_DIR}/%A_mmq1_sentieon_variant_call_scan2_%x.out $PIPELINE_DIR/scan2_germline_call.sh --results-dir $RESULTS_DIR --sample-prefix $SAMPLE_PREFIX --normal-path $NORMAL_BAM_PATH --ref $REF_FASTA --dbsnp $DBSNP_VCF --scan2-results $SCAN2_RESULTS --regions-bed $TARGETS_BED --sample_string $BAM_SAMPLE_STRING --mmq 1 --bam_args echo ${BAM_ARGS}) )
 
-                 DEPENDENCIES+=( $(sbatch --array=1-${TEMP_JOB_COUNT} --parsable -e ${STD_ERR_OUT_DIR}/%A_mmq1_sentieon_scan2_%x.err -o ${STD_ERR_OUT_DIR}/%A_mmq1_sentieon_scan2_%x.out $PIPELINE_DIR/scan2_germline_call.sh --results-dir $RESULTS_DIR --sample-prefix $SAMPLE_PREFIX --normal-path $NORMAL_BAM_PATH --ref $REF_FASTA --dbsnp $DBSNP_VCF --scan2-results $SCAN2_RESULTS --regions-bed $INTERVAL_LIST --cross_dir $CROSS_SAMPLE_DIR --sample_string $BAM_SAMPLE_STRING --mmq 1 --bam_args echo ${BAM_ARGS}) )
-
-		DEPENDENCIES+=( $(sbatch --array=1-${TEMP_JOB_COUNT} --parsable -e ${STD_ERR_OUT_DIR}/%A_mmq60_sentieon_scan2_%x.err -o ${STD_ERR_OUT_DIR}/%A_mmq60_sentieon_scan2_%x.out $PIPELINE_DIR/scan2_germline_call.sh --results-dir $RESULTS_DIR --sample-prefix $SAMPLE_PREFIX --normal-path $NORMAL_BAM_PATH --ref $REF_FASTA --dbsnp $DBSNP_VCF --scan2-results $SCAN2_RESULTS --regions-bed $INTERVAL_LIST --cross_dir $CROSS_SAMPLE_DIR --sample_string $BAM_SAMPLE_STRING --mmq 60 --bam_args echo ${BAM_ARGS}) )
+		DEPENDENCIES+=( $(sbatch --verbose --array=1-${TEMP_JOB_COUNT} --parsable -e ${STD_ERR_OUT_DIR}/%A_mmq60_sentieon_variant_call_scan2_%x.err -o ${STD_ERR_OUT_DIR}/%A_mmq60_sentieon_variant_call_scan2_%x.out $PIPELINE_DIR/scan2_germline_call.sh --results-dir $RESULTS_DIR --sample-prefix $SAMPLE_PREFIX --normal-path $NORMAL_BAM_PATH --ref $REF_FASTA --dbsnp $DBSNP_VCF --scan2-results $SCAN2_RESULTS --regions-bed $TARGETS_BED --sample_string $BAM_SAMPLE_STRING --mmq 60 --bam_args echo ${BAM_ARGS}) )
 
 
 		### joint genotyping code block ends here ###
@@ -397,7 +403,7 @@ if [ $STEP -eq 0 ]; then
 #		echo DEPENDENCIES are $( IFS=$':'; echo "${DEPENDENCIES[*]}" )
 #		echo DEPENDENCIES ALSO ARE: "${DEPENDENCIES[*]}" 
         fi
-
+	echo dependencies are ${DEPENDENCIES}
 	if [ ! -z $DEPENDENCIES ]; then
 		echo OPTIONS ARE ${OPTIONS}
         	sbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) --partition=cgawad -e $STD_ERR_OUT_DIR/%A_scan2_stepJ_%x.err -o $STD_ERR_OUT_DIR/%A_scan2_stepJ_%x.out --time=5-00:00:00 --wrap "sh $PIPELINE_DIR/2_scan2.sh --stepJ ${OPTIONS}"
@@ -425,105 +431,109 @@ if [ $STEP -eq 15 ]; then
 	if [ ! -z $DEPENDENCIES ]; then
                 sbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) --partition=cgawad -e $STD_ERR_OUT_DIR/%A_scan2_step1_%x.err -o $STD_ERR_OUT_DIR/%A_scan2_step1_%x.out --time=5-00:00:00 --wrap "sh $PIPELINE_DIR/2_scan2.sh --step1 ${OPTIONS}"
         else
-                sbatch --partition=cgawad -e $STD_ERR_OUT_DIR/%A_scan2_step1_%x.err -o $STD_ERR_OUT_DIR/%A_scan2_step1_%x.out --time=5-00:00:00 --job-name="step1" --wrap "sh $PIPELINE_DIR/2_scan2.sh --step1 ${OPTIONS}"
+                sbatch --partition=cgawad -e $STD_ERR_OUT_DIR/%A_scan2_step1_MAKE_PANEL_%x.err -o $STD_ERR_OUT_DIR/%A_scan2_step1_MAKE_PANEL_%x.out --time=5-00:00:00 --job-name="step1" --wrap "sh $PIPELINE_DIR/2_scan2.sh --step1 ${OPTIONS}"
 
         fi
 
 
 fi
 
-if [ $STEP -eq 1 ] && [ $SKIP_PANEL -eq 0 ]; then
-	#no clue why we lost the hc_raw.mmq60.vcf and i hate that it randomly gets deleted so copy it into a backup here
-	cp $GATK_VCF $RESULTS_DIR/$SCAN2_RESULTS/gatk/BACKUP_hc_raw.mmq60.vcf
+echo SKIP PANEL is $SKIP_PANEL
 
-	#Pretty sure need to make panel first as they do in demo
+if [ $STEP -eq 1 ]; then
 
-	#making the metadata.csv
+	if [ $SKIP_PANEL -eq 0 ]; then	
+		#no clue why we lost the hc_raw.mmq60.vcf and i hate that it randomly gets deleted so copy it into a backup here
+		cp $GATK_VCF $RESULTS_DIR/$SCAN2_RESULTS/gatk/BACKUP_hc_raw.mmq60.vcf
 
-	BAM_NAMES=$(find $RESULTS_DIR -maxdepth 1 -name "${SAMPLE_PREFIX}*.realigned_deduped_sorted.bam" -not -name "${NORMAL_SAMPLE_NAME}*" -exec basename {} \;)
+		#Pretty sure need to make panel first as they do in demo
 
-	cd $SCAN2_RESULTS
+		#making the metadata.csv
 
-	rm metadata.csv
-	rm temp.csv
-	rm cross.csv
+		BAM_NAMES=$(find $RESULTS_DIR -maxdepth 1 -name "${SAMPLE_PREFIX}*.realigned_deduped_sorted.bam" -not -name "${NORMAL_SAMPLE_NAME}*" -exec basename {} \;)
 
-	echo "donor,sample,amp" >> temp.csv
+		cd $SCAN2_RESULTS
 
-	for i in ${BAM_NAMES}; do
-		echo "d1,${i%.realigned_deduped_sorted.bam},SC" >> temp.csv
-	done
+		rm metadata.csv
+		rm temp.csv
+		rm cross.csv
 
-	grep -vwE "$NORMAL_SAMPLE_NAME" temp.csv > metadata.csv
+		echo "donor,sample,amp" >> temp.csv
 
-	echo "d1,${NORMAL_SAMPLE_NAME%realigned_deduped_sorted.bam},bulk" >> metadata.csv
+		for i in ${BAM_NAMES}; do
+			echo "d1,${i%.realigned_deduped_sorted.bam},SC" >> temp.csv
+		done
 
+		grep -vwE "$NORMAL_SAMPLE_NAME" temp.csv > metadata.csv
 
-	#get cross samples for panel, note that they need the correct naming convention or things will be wonky
-	#will need to change this to not have specific name after testing, dep on what dr. gawad wants can just change this to use 1 cross sample and 1 bulk 
-	CROSS_BAM_NAMES=$(find $CROSS_SAMPLE_DIR -maxdepth 1 -name "*.bam" -not -name "*bulk*" -exec basename {} \;)
-
-	for i in ${CROSS_BAM_NAMES}; do
-		echo "d2,${i%.bqsr.marked.bam},SC" >> cross.csv
-	done
-
-	grep -vwE "bulk" cross.csv >> metadata.csv
-
-	bulk=$(find $CROSS_SAMPLE_DIR -maxdepth 1 -name "bulk*.bam" -exec basename {} \;)
-
-	echo "d2,${bulk%.bqsr.marked.bam},bulk" >> metadata.csv
+		echo "d1,${NORMAL_SAMPLE_NAME%realigned_deduped_sorted.bam},bulk" >> metadata.csv
 
 
-	#cross sample panel will be off if bulk is not lower case in bam names
-	#CROSS_SAMPLE_NAMES=$(find $CROSS_SAMPLE_BAMS -maxdepth 1 -name "*.bam" ! -name "*bulk*" -exec basename {} \;)
-	#CROSS_SAMPLE_BULK=
-	#for i in ${CROSS_SAMPLE_NAMES}; do
-	#        echo "d2,${i%.bam},SC" >> temp.csv
-	#done
-	#
-	#grep -vwE "bulk" temp.csv > metadata.csv
-	#
-	#echo "d2,${NORMAL_SAMPLE_NAME%realigned_deduped_sorted.bam},bulk" >> metadata.csv
+		#get cross samples for panel, note that they need the correct naming convention or things will be wonky
+		#will need to change this to not have specific name after testing, dep on what dr. gawad wants can just change this to use 1 cross sample and 1 bulk 
+		CROSS_BAM_NAMES=$(find $CROSS_SAMPLE_DIR -maxdepth 1 -name "*.bam" -not -name "*bulk*" -exec basename {} \;)
+
+		for i in ${CROSS_BAM_NAMES}; do
+			echo "d2,${i%.bqsr.marked.bam},SC" >> cross.csv
+		done
+
+		grep -vwE "bulk" cross.csv >> metadata.csv
+
+		bulk=$(find $CROSS_SAMPLE_DIR -maxdepth 1 -name "bulk*.bam" -exec basename {} \;)
+
+		echo "d2,${bulk%.bqsr.marked.bam},bulk" >> metadata.csv
 
 
-	#need an automated way to do this
+		#cross sample panel will be off if bulk is not lower case in bam names
+		#CROSS_SAMPLE_NAMES=$(find $CROSS_SAMPLE_BAMS -maxdepth 1 -name "*.bam" ! -name "*bulk*" -exec basename {} \;)
+		#CROSS_SAMPLE_BULK=
+		#for i in ${CROSS_SAMPLE_NAMES}; do
+		#        echo "d2,${i%.bam},SC" >> temp.csv
+		#done
+		#
+		#grep -vwE "bulk" temp.csv > metadata.csv
+		#
+		#echo "d2,${NORMAL_SAMPLE_NAME%realigned_deduped_sorted.bam},bulk" >> metadata.csv
 
 
-	echo "### Running makepanel SAMPLE: $SAMPLE_NAME ### - START: $(date)" >> $SCAN2_STATUS
-
-	#sbatch --wait --cpus-per-task=4 --mem=32G -p cgawad -e ${STD_ERR_OUT_DIR}/%A_make_panel_scan2_%x.err -o ${STD_ERR_OUT_DIR}/%A_make_panel_scan2_%x.out $PIPELINE_DIR/scan2_sentieon.sh --results-dir $RESULTS_DIR --normal-path $NORMAL_BAM_PATH --ref $REF_FASTA --dbsnp $DBSNP_VCF --scan2-results $SCAN2_RESULTS --scan2-bam-args $SCAN2_BAM_ARGS --scan2-results $SCAN2_RESULTS
-
-	    scan2 config \
-		--analysis makepanel \
-		--ref $REF_FASTA \
-		--verbose \
-		--genome 'hg38' \
-		--dbsnp $DBSNP_VCF \
-		--bulk-bam $NORMAL_BAM_PATH \
-		--eagle-refpanel "/oak/stanford/groups/cgawad/Reference_Files/GATK_Resource_Bundle_hg38/eagle_1000g_panel" \
-		--eagle-genmap "/oak/stanford/groups/cgawad/Reference_Files/GATK_Resource_Bundle_hg38/genetic_map_hg38_withX.txt.gz" \
-		--phaser "eagle" \
-		--gatk "gatk3_joint" \
-		--makepanel-metadata metadata.csv \
-		--regions-file $REGIONS_BED \
-		$SCAN2_ARGS
-
-	scan2 validate
-#--regions-file $INTERVAL_LIST \
-#uncomment after testing mustig rescue
-# --mem={resources.mem}   <---- put this back into the sbatch args if stuff breaks
-DEPENDENCIES=( $(sbatch --time=7-00:00:00 -p cgawad scan2 run --joblimit 95 --snakemake-args " --keep-going --max-status-checks-per-second 0.1" --cluster 'sbatch -p cgawad -c {threads} --mem={resources.mem} -t 7-00:00:00 -o %logdir/slurm-%A.log') )
-	echo dependencies are ${DEPENDENCIES[-1]}
-	DEPENDENCIES="${DEPENDENCIES[-1]}"
-	echo dependencies are ${DEPENDENCIES}
-	echo "options about to be passed in to step2 is ${OPTIONS[@]}"
+		#need an automated way to do this
 
 
+		echo "### Running makepanel SAMPLE: $SAMPLE_NAME ### - START: $(date)" >> $SCAN2_STATUS
 
-	sbatch --partition=cgawad -e $STD_ERR_OUT_DIR/%A_scan2_step2_%x.err -o $STD_ERR_OUT_DIR/%A_scan2_step2_%x.out --time=5-00:00:00 --dependency=afterany:$( echo "${DEPENDENCIES}" ) --job-name="step2" --wrap "sh $PIPELINE_DIR/2_scan2.sh --step2 ${OPTIONS}"
-else
- sbatch --partition=cgawad -e $STD_ERR_OUT_DIR/%A_scan2_step2_%x.err -o $STD_ERR_OUT_DIR/%A_scan2_step2_%x.out --time=5-00:00:00 --dependency=afterany:$( echo "${DEPENDENCIES}" ) --job-name="step2" --wrap "sh $PIPELINE_DIR/2_scan2.sh --step2 ${OPTIONS}"
+		#sbatch --wait --cpus-per-task=4 --mem=32G -p cgawad -e ${STD_ERR_OUT_DIR}/%A_make_panel_scan2_%x.err -o ${STD_ERR_OUT_DIR}/%A_make_panel_scan2_%x.out $PIPELINE_DIR/scan2_sentieon.sh --results-dir $RESULTS_DIR --normal-path $NORMAL_BAM_PATH --ref $REF_FASTA --dbsnp $DBSNP_VCF --scan2-results $SCAN2_RESULTS --scan2-bam-args $SCAN2_BAM_ARGS --scan2-results $SCAN2_RESULTS
 
+		    scan2 config \
+			--analysis makepanel \
+			--ref $REF_FASTA \
+			--verbose \
+			--genome 'hg38' \
+			--dbsnp $DBSNP_VCF \
+			--bulk-bam $NORMAL_BAM_PATH \
+			--eagle-refpanel "/oak/stanford/groups/cgawad/Reference_Files/GATK_Resource_Bundle_hg38/eagle_1000g_panel" \
+			--eagle-genmap "/oak/stanford/groups/cgawad/Reference_Files/GATK_Resource_Bundle_hg38/genetic_map_hg38_withX.txt.gz" \
+			--phaser "eagle" \
+			--gatk "gatk3_joint" \
+			--makepanel-metadata metadata.csv \
+			--regions-file $REGIONS_BED \
+			$SCAN2_ARGS
+
+		scan2 validate
+	#--regions-file $INTERVAL_LIST \
+	#uncomment after testing mustig rescue
+	# --mem={resources.mem}   <---- put this back into the sbatch args if stuff breaks
+	DEPENDENCIES=( $(sbatch --time=7-00:00:00 -p cgawad scan2 run --joblimit 95 --snakemake-args " --keep-going --max-status-checks-per-second 0.1" --cluster 'sbatch -p cgawad -c {threads} --mem={resources.mem} -t 7-00:00:00 -o %logdir/slurm-%A.log') )
+		echo dependencies are ${DEPENDENCIES[-1]}
+		DEPENDENCIES="${DEPENDENCIES[-1]}"
+		echo dependencies are ${DEPENDENCIES}
+		echo "options about to be passed in to step2 is ${OPTIONS[@]}"
+
+
+
+		sbatch --partition=cgawad -e $STD_ERR_OUT_DIR/%A_scan2_step2_CALL_MUTS_%x.err -o $STD_ERR_OUT_DIR/%A_scan2_step2_CALL_MUTS_%x.out --time=5-00:00:00 --dependency=afterany:$( echo "${DEPENDENCIES}" ) --job-name="step2" --wrap "sh $PIPELINE_DIR/2_scan2.sh --step2 ${OPTIONS}"
+	else
+		sbatch --partition=cgawad -e $STD_ERR_OUT_DIR/%A_scan2_step2_CALL_MUTS_%x.err -o $STD_ERR_OUT_DIR/%A_scan2_step2_CALL_MUTS_%x.out --time=5-00:00:00 --job-name="step2" --wrap "sh $PIPELINE_DIR/2_scan2.sh --step2 ${OPTIONS}"
+	fi
 
 
 fi
@@ -563,7 +573,7 @@ echo "### Running call_mutations SAMPLE: $SAMPLE_NAME Time: $(date) ###" >> $SCA
 #rid of digest_depth_ncores and genotype_n_cores if this breaks stuff
 	if [ $SKIP_PANEL -eq 0 ]; then
 	    scan2 config \
-		--analysis call_mutations 
+		--analysis call_mutations \
 		--eagle-refpanel "/oak/stanford/groups/cgawad/Reference_Files/GATK_Resource_Bundle_hg38/eagle_1000g_panel" \
 		--eagle-genmap "/oak/stanford/groups/cgawad/Reference_Files/GATK_Resource_Bundle_hg38/genetic_map_hg38_withX.txt.gz" \
 		--verbose \
@@ -583,23 +593,12 @@ echo "### Running call_mutations SAMPLE: $SAMPLE_NAME Time: $(date) ###" >> $SCA
 
 		scan2 validate
 	else
-		scan2 config \
-                --analysis call_mutations
-                --eagle-refpanel "/oak/stanford/groups/cgawad/Reference_Files/GATK_Resource_Bundle_hg38/eagle_1000g_panel" \
-                --eagle-genmap "/oak/stanford/groups/cgawad/Reference_Files/GATK_Resource_Bundle_hg38/genetic_map_hg38_withX.txt.gz" \
-                --verbose \
-                --genome 'hg38' \
-                --phaser "eagle" \
-                --gatk "gatk3_joint" \
-                --ref $REF_FASTA \
-                --abmodel-n-cores 10 \
-                --digest_depth_n_cores 14 \
-                --genotype_n_cores 14 \
-                --dbsnp $DBSNP_VCF \
-                --bulk-bam $NORMAL_BAM_PATH \
-                --gatk-vcf $GATK_VCF \
-                --regions-file $REGIONS_BED \
-                $SCAN2_BAM_ARGS
+		echo "running call mutations without panel"
+		echo $REF_FASTA is the ref fasta
+		#im doing this all on one line from now on because linux shell hates me and wants me to die
+		scan2 config --analysis call_mutations --eagle-refpanel "/oak/stanford/groups/cgawad/Reference_Files/GATK_Resource_Bundle_hg38/eagle_1000g_panel" --eagle-genmap "/oak/stanford/groups/cgawad/Reference_Files/GATK_Resource_Bundle_hg38/genetic_map_hg38_withX.txt.gz" --verbose --genome 'hg38' --phaser "eagle" --gatk "gatk3_joint" --ref $REF_FASTA --abmodel-n-cores 10  --dbsnp $DBSNP_VCF --bulk-bam $NORMAL_BAM_PATH --gatk-vcf $GATK_VCF --regions-file $REGIONS_BED $SCAN2_BAM_ARGS
+
+# its complaining about these options and im going insane --digest_depth_n_cores 14 --genotype_n_cores 14
 
                 scan2 validate	
 	fi
@@ -620,7 +619,7 @@ echo "### Running call_mutations SAMPLE: $SAMPLE_NAME Time: $(date) ###" >> $SCA
 
 	DEPENDENCIES="${DEPENDENCIES[-1]}"
 
-	sbatch --partition=cgawad -e $STD_ERR_OUT_DIR/%A_scan2_step3_%x.err -o $STD_ERR_OUT_DIR/%A_scan2_step3_%x.out --time=5-00:00:00 --dependency=afterany:$( echo "${DEPENDENCIES}" ) --job-name="step3" --wrap "sh $PIPELINE_DIR/2_scan2.sh --step3 ${OPTIONS}"
+	sbatch --partition=cgawad -e $STD_ERR_OUT_DIR/%A_scan2_step3_RESCUE_%x.err -o $STD_ERR_OUT_DIR/%A_scan2_step3_RESCUE_%x.out --time=5-00:00:00 --dependency=afterany:$( echo "${DEPENDENCIES}" ) --job-name="step3" --wrap "sh $PIPELINE_DIR/2_scan2.sh --step3 ${OPTIONS}"
 
 	###adding a simple if statement to keep attempting to run step2 (call mutations) if a .rda file is not found, this doesn't check for
 	###each sample so still could error even without this but hopefully will solve our silent failure problem
@@ -651,7 +650,7 @@ echo "### Analyzing Scan2 mutational rates and true positives ### - START: $(dat
 #done
 #echo "callmutations finished"
 
-if [ $STEP -eq 3 ];then
+if [ $STEP -eq 3 ]; then
 
 	BAM_NAMES=$(find $RESULTS_DIR -maxdepth 1 -name "${SAMPLE_PREFIX}*.realigned_deduped_sorted.bam" -not -name "${NORMAL_SAMPLE_NAME}*" -exec basename {} \;)
 
@@ -673,7 +672,7 @@ if [ $STEP -eq 3 ];then
 	echo $SCAN2_RESCUE_ARGS
 
 	cd $SCAN2_RESULTS
-	
+	echo CONFIGURING MUTSIG RESCUE
 	scan2 config \
 		--verbose \
 		--analysis rescue \
