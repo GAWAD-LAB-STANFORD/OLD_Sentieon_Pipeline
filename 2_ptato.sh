@@ -17,7 +17,8 @@ conda deactivate
 
 conda activate scan2_sigs
 
-module load java/12.0.2
+ml java/18.0.2
+
 
 export PATH=$PATH:/home/groups/cgawad/nextflow
 export PATH=$PATH:/oak/stanford/groups/cgawad/Scripts/PTATO

@@ -208,6 +208,8 @@ REF_FASTA="${REFERENCE_DIR}/GATK_Resource_Bundle_hg38/Homo_sapiens_assembly38.fa
 REF_GENOME="${REFERENCE_DIR}/GATK_Resource_Bundle_hg38/Homo_sapiens_assembly38_bedtools.genome"
 N25CHR_INTERVAL_LIST="${REFERENCE_DIR}/GATK_Resource_Bundle_hg38/Homo_sapiens_assembly38_n25chr.interval_list"
 N25CHR_BED="${REFERENCE_DIR}/GATK_Resource_Bundle_hg38/Homo_sapiens_assembly38_n25chr.bed"
+N22CHR_INTERVAL_LIST="/oak/stanford/groups/cgawad/Reference_Files/GATK_Resource_Bundle_hg38/Homo_sapiens_assembly38_n22chr_031723.interval_list"
+N22CHR_BED="/oak/stanford/groups/cgawad/Reference_Files/GATK_Resource_Bundle_hg38/Homo_sapiens_assembly38_n22chr.bed"
 DBSNP_VCF="${REFERENCE_DIR}/GATK_Resource_Bundle_hg38/Homo_sapiens_assembly38.dbsnp138.vcf.gz"
 WGS_SCATTERED_CALLINGS="${REFERENCE_DIR}/GATK_Resource_Bundle_hg38/wgs_calling_regions.hg38.interval_list"
 INTERVAL_STRING="chr1_chr2_chr3_chr4_chr5_chr6_chr7_chr8_chr9_chr10_chr11_chr12_chr13_chr14_chr15_chr16_chr17_chr18_chr19_chr20_chr21_chr22_chrX_chrY_chrM"
@@ -434,9 +436,10 @@ if [ $STEP -le 1 ]; then
 			    R2_SUFFIX="_R2_001.fastq.gz"
 			fi
 		    fi
-		    SAMPLE_ARRAY=( $(find ${FASTQ_DIR} -maxdepth 1 -name "*${R1_SUFFIX}" -exec basename {} \;) ) 
+		    SAMPLE_ARRAY=( $(find ${FASTQ_DIR} -maxdepth 1 -name "*${R1_SUFFIX}" -not -name "Undetermined*" -exec basename {} \; | \
+					grep -v "Undetermined" | sed "s/${R1_SUFFIX}//") ) 
 
-
+		#WHY ARE UNDETERMINED STILL SHOWING UP THIS MAKES NO SENSE
 		   SAMPLE_ARRAY=( $(find ${FASTQ_DIR} -maxdepth 1 -name "*${R1_SUFFIX}" -not -name "Undetermined*" -exec basename {} \; | \
 			grep -v "Undetermined" | sed "s/${R1_SUFFIX}//") )
 #		    if [ ${#SAMPLE_ARRAY[@]} -eq 0 ] && [ $STEP -le 1 ]; then
@@ -487,7 +490,7 @@ if [ $STEP -le 1 ]; then
                         grep -v "Undetermined" | sed "s/${R1_SUFFIX}//") )
 	    if [ -n ${ONLY_BAM} ]; then
 		#Set --only_bam if you want to skip other fastq files in the folder
-		SAMPLE_ARRAY=( $(find ${FASTQ_DIR} -maxdepth 1 -name "${SAMPLE_PREFIX}*${R1_SUFFIX}" -exec basename {} \;) )
+		SAMPLE_ARRAY=( $(find ${FASTQ_DIR} -maxdepth 1 -name "${SAMPLE_PREFIX}*${R1_SUFFIX}" -not -name "Undetermined*" -exec basename {} \; | grep -v "Undetermined" | sed "s/${R1_SUFFIX}//") )
 	    fi
 	    TEMP_SAMPLE_ARRAY=( ${SAMPLE_ARRAY[@]:$(($TEMP_ARRAY_START - 1)):$TEMP_ARRAY_INCREMENT} )
 	    echo "temp sample array is :"${TEMP_SAMPLE_ARRAY}

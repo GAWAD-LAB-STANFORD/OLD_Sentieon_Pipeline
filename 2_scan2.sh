@@ -566,7 +566,11 @@ GATK_VCF=$RESULTS_DIR/$SCAN2_RESULTS/gatk/hc_raw.mmq60.vcf
 if [ $STEP -eq 2 ]; then
 
 echo "### Running call_mutations SAMPLE: $SAMPLE_NAME Time: $(date) ###" >> $SCAN2_STATUS
+	source /home/groups/cgawad/miniconda3/etc/profile.d/conda.sh
 
+	conda deactivate
+
+	conda activate update_scan2
     cd $SCAN2_RESULTS
 
 #changed some core numbers (besides abmodel-n-cores) to hopefully make scan2 run smoother and also use all cores on cluster if posisble, get
@@ -595,10 +599,44 @@ echo "### Running call_mutations SAMPLE: $SAMPLE_NAME Time: $(date) ###" >> $SCA
 	else
 		echo "running call mutations without panel"
 		echo $REF_FASTA is the ref fasta
+		echo REGIONS BED IS $REGIONS_BED
+		echo GATK VCF IS $GATK_VCF
+		echo NORMAL BAM IS $NORMAL_BAM_PATH
 		#im doing this all on one line from now on because linux shell hates me and wants me to die
-		scan2 config --analysis call_mutations --eagle-refpanel "/oak/stanford/groups/cgawad/Reference_Files/GATK_Resource_Bundle_hg38/eagle_1000g_panel" --eagle-genmap "/oak/stanford/groups/cgawad/Reference_Files/GATK_Resource_Bundle_hg38/genetic_map_hg38_withX.txt.gz" --verbose --genome 'hg38' --phaser "eagle" --gatk "gatk3_joint" --ref $REF_FASTA --abmodel-n-cores 10  --dbsnp $DBSNP_VCF --bulk-bam $NORMAL_BAM_PATH --gatk-vcf $GATK_VCF --regions-file $REGIONS_BED $SCAN2_BAM_ARGS
+		#this is entirely completley unequivocally broken and i have no idea why
+	
+		echo "*** comand about to pass is: 
+			scan2 config \
+                         --eagle-refpanel "/oak/stanford/groups/cgawad/Reference_Files/GATK_Resource_Bundle_hg38/eagle_1000g_panel" \
+                         --eagle-genmap "/oak/stanford/groups/cgawad/Reference_Files/GATK_Resource_Bundle_hg38/genetic_map_hg38_withX.txt.gz" \                         --verbose \
+                         --genome 'hg38' \
+                         --phaser "eagle" \
+                         --gatk "gatk3_joint" \
+                         --ref $REF_FASTA \
+                         --abmodel-n-cores 10 \
+                         --dbsnp $DBSNP_VCF \
+                         --bulk-bam $NORMAL_BAM_PATH \
+                         --gatk-vcf $GATK_VCF \
+                         --regions-file $REGIONS_BED \
+                         $SCAN2_BAM_ARGS"
+		
+		scan2 config \
+			 --eagle-refpanel "/oak/stanford/groups/cgawad/Reference_Files/GATK_Resource_Bundle_hg38/eagle_1000g_panel" \
+			 --eagle-genmap "/oak/stanford/groups/cgawad/Reference_Files/GATK_Resource_Bundle_hg38/genetic_map_hg38_withX.txt.gz" \
+			 --verbose \
+			 --genome 'hg38' \
+			 --phaser "eagle" \
+			 --gatk "gatk3_joint" \
+			 --ref $REF_FASTA \
+			 --abmodel-n-cores 10 \
+			 --dbsnp $DBSNP_VCF \
+			 --bulk-bam $NORMAL_BAM_PATH \
+			 --gatk-vcf $GATK_VCF \
+			 --regions-file $REGIONS_BED \
+			 $SCAN2_BAM_ARGS
 
-# its complaining about these options and im going insane --digest_depth_n_cores 14 --genotype_n_cores 14
+# its complaining about these options and im going insane --digest_depth_n_cores 14 \--genotype_n_cores 14 \
+	
 
                 scan2 validate	
 	fi
@@ -606,7 +644,8 @@ echo "### Running call_mutations SAMPLE: $SAMPLE_NAME Time: $(date) ###" >> $SCA
 #uncomment this after testing mutrescue
 #--mem={resources.mem} <--- put this back in cluster sbatch args if stuff breaks
 #Dr. Luquette recommends maximum possible job limit, but i vaguely remember job limits higher than 95 causing some issues of potential hanging/just taking a really long time to compute and queue up jobs, might be worth trying changing --joblimit to 1000 if want to speed things up
-	DEPENDENCIES=( $(sbatch --time=7-00:00:00 -p cgawad scan2 run --joblimit 10000 --snakemake-args " --keep-going --max-status-checks-per-second 0.1" --cluster 'sbatch -p cgawad -c {threads} --mem={resources.mem} -t 7-00:00:00 -o %logdir/slurm-%A.log') )
+#i think 1000 job limit is better, the cluster has a job limit of 1000 anyways
+	DEPENDENCIES=( $(sbatch --time=7-00:00:00 -p cgawad scan2 run --joblimit 1000 --snakemake-args " --keep-going --max-status-checks-per-second 0.1" --cluster 'sbatch -p cgawad -c {threads} --mem={resources.mem} -t 7-00:00:00 -o %logdir/slurm-%A.log') )
 #
 #
      echo "Scan2 configured"
@@ -618,8 +657,8 @@ echo "### Running call_mutations SAMPLE: $SAMPLE_NAME Time: $(date) ###" >> $SCA
 	fi"
 
 	DEPENDENCIES="${DEPENDENCIES[-1]}"
-
-	sbatch --partition=cgawad -e $STD_ERR_OUT_DIR/%A_scan2_step3_RESCUE_%x.err -o $STD_ERR_OUT_DIR/%A_scan2_step3_RESCUE_%x.out --time=5-00:00:00 --dependency=afterany:$( echo "${DEPENDENCIES}" ) --job-name="step3" --wrap "sh $PIPELINE_DIR/2_scan2.sh --step3 ${OPTIONS}"
+	#PLEASE UNCOMMENT THIS LATER EVERYTHING IS BROKEN AND I HAVE TO CHECK IF ITS JUST THE CONFIG THATS MESSING UP
+	##sbatch --partition=cgawad -e $STD_ERR_OUT_DIR/%A_scan2_step3_RESCUE_%x.err -o $STD_ERR_OUT_DIR/%A_scan2_step3_RESCUE_%x.out --time=5-00:00:00 --dependency=afterany:$( echo "${DEPENDENCIES}" ) --job-name="step3" --wrap "sh $PIPELINE_DIR/2_scan2.sh --step3 ${OPTIONS}"
 
 	###adding a simple if statement to keep attempting to run step2 (call mutations) if a .rda file is not found, this doesn't check for
 	###each sample so still could error even without this but hopefully will solve our silent failure problem
@@ -662,7 +701,9 @@ if [ $STEP -eq 3 ]; then
 		RDA="${SAMPLE_DIR}/scan2_object.rda"
 		echo "rda is ${RDA}"
 		SAMPLE_NAME=$(basename $SAMPLE_DIR)
-		if [ ${SAMPLE_NAME} != ${NORMAL_SAMPLE_NAME} ]; then
+		if [ echo ${SAMPLE_NAME} | grep -q ${NORMAL_SAMPLE_NAME} ]; then
+			echo "this is the normal sample scan2 object; skipping"	
+		else
 			#RDA="$RESULTS_DIR/$SCAN2_RESULTS/call_mutations/${SAMPLE%.realigned_deduped_sorted.bam}/scan2_object.rda"
 			TEMP=${RDA/#/--scan2-object }
 			SCAN2_RESCUE_ARGS="${SCAN2_RESCUE_ARGS} ${TEMP} ${RDA}"
@@ -799,7 +840,8 @@ if [ $STEP -eq 4 ];then
         done
 	
 	mkdir -p $FINAL_DIR/$SCAN2_RESULTS
-        rsync -a $RESULTS_DIR/$SCAN2_RESULTS $FINAL_DIR/
+        chmod g+rwx $RESULTS_DIR/$SCAN2_RESULTS/*
+	rsync -a $RESULTS_DIR/$SCAN2_RESULTS $FINAL_DIR/
 
 	sbatch --partition=cgawad -e $STD_ERR_OUT_DIR/%A_post_scan2_%x.err -o $STD_ERR_OUT_DIR/%A_post_scan2_%x.out --time=5-00:00:00 --dependency=afterany:$( echo "${DEPENDENCIES}" ) --job-name="step5" --wrap "sh $PIPELINE_DIR/2_scan2.sh --step5 ${OPTIONS}"
 fi
@@ -866,6 +908,8 @@ if [ $STEP -eq 5 ];then
 
 
 	mkdir -p $FINAL_DIR/$SCAN2_RESULTS
+	
+        chmod g+rwx $RESULTS_DIR/$SCAN2_RESULTS/*
 	rsync -a $RESULTS_DIR/$SCAN2_RESULTS $FINAL_DIR/$SCAN2_RESULTS
 	
 	pdfunite ./*SigProfiler_Results/SBS96/Suggested_Solution/COSMIC*/*pdf $RESULTS_DIR/01_somatic_signatures.pdf
@@ -881,6 +925,8 @@ if [ $STEP -eq 5 ];then
 
 	
 	mkdir -p $FINAL_DIR/$SCAN2_RESULTS
+	
+        chmod g+rwx $RESULTS_DIR/$SCAN2_RESULTS/*
 	rsync -a $RESULTS_DIR/$SCAN2_RESULTS $FINAL_DIR/$SCAN2_RESULTS
 
 	cd $RESULTS_DIR
