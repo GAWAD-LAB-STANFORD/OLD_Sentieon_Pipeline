@@ -11,7 +11,7 @@
 
 
 ##YOU HAVE TO CHANGE THIS FOR SENTIEON TO WORK WHEN MERIGING!!!! CHANGE LINE BELOW WHEN MERGING!!!
-PIPELINE_DIR="/oak/stanford/groups/cgawad/Scripts/Test_Sentieon_Pipeline"
+PIPELINE_DIR="/oak/stanford/groups/cgawad/Scripts/Sentieon_Pipeline"
 HELP="\
 Purpose: \n\t\
     This pipeline is built to run Sentieon \n\n\
