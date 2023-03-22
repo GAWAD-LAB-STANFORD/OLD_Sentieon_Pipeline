@@ -21,13 +21,11 @@ NUMBER_THREADS=16
 
 REFERENCE_DIR="/oak/stanford/groups/cgawad/Reference_Files"
 REF_FASTA="${REFERENCE_DIR}/GATK_Resource_Bundle_hg38/Homo_sapiens_assembly38.fasta"
+
+BAM=$1
+
 sentieon driver -t 16 -r $REF_FASTA \
-            -i SJETV024_G_exome_sub_sample.realigned_deduped_sorted.bam --algo QualCal SJETV024_G_exome_sub_sample.realigned_deduped_sorted_recal_data.table
-
-
-sentieon driver -t 16 -r $REF_FASTA \
-            -i TB_04_2364_1_exome_sub_sample.realigned_deduped_sorted.bam --algo QualCal TB_04_2364_1_exome_sub_sample.realigned_deduped_sorted_recal_data.table
-
+            -i $BAM --algo QualCal ${BAM%.realigned_deduped_sorted.bam}_recal_data.table
 
 #csv should be unecessary bug can edit this to get it later
 

@@ -338,6 +338,7 @@ if [ $STEP -eq 0 ]; then
                 echo "Scan2 job for ${PROJECT} has started, with job name: ${SLURM_JOB_NAME}, start time: ${SLURM_JOB_START_TIME}. Please see ${PROJECT} folders std_err_out folder for more details. " | mailx -s "Scan2 job for ${PROJECT}:${SLURM_JOB_ID} has started" "${USER}@stanford.edu"
         fi
 	if [ ! "$(ls -A "${SCAN2_RESULTS}")" ]; then
+		echo STARTED STEP 0
                 ml biology bwa samtools java
                 module load biology sentieon/202112.01
                 export SENTIEON_INSTALL_DIR=/share/software/user/restricted/sentieon/202112.01/ #your Sentieon package location
