@@ -487,8 +487,8 @@ I_TSV_NAME="All_indel_calls"
 
 sbatch -c 2 --mem=32G -p cgawad --time=24:00:00 -e $STD_ERR_OUT_DIR/%A_${TSV_NAME}_sigprofile_%x.err -o $STD_ERR_OUT_DIR/%A_${TSV_NAME}_sigprofile_%x.out ${SCRIPT_DIR}/Scan2_SigProfiler.sh --tsv 01_final_clonal_indel_calls.tsv --script_dir ${SCRIPT_DIR} --results_dir ${RESULTS_DIR} --project ${I_TSV_NAME}
 
-grep athogenic *final.tsv > known_pathogenic.tsv
-head -n1 *snp*final.tsv > header2
+grep athogenic *_multianno.tsv > known_pathogenic.tsv
+head -n1 *snp**_multianno.tsv > header2
 cat header2 known_pathogenic.tsv > 01_germline_known_pathogenic.tsv
 
 ### run deconstructSigs for clonal and non-clonal snv calls, note if something errored in scan2 doing this u have to fix it here too

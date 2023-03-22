@@ -357,6 +357,7 @@ if [ $STEP -eq 0 ]; then
                 echo "Scan2 job for ${PROJECT} has started, with job name: ${SLURM_JOB_NAME}, start time: ${SLURM_JOB_START_TIME}. Please see ${PROJECT} folders std_err_out folder for more details. " | mailx -s "Scan2 job for ${PROJECT}:${SLURM_JOB_ID} has started" "${USER}@stanford.edu"
         fi
 	if [ ! "$(ls -A "${SCAN2_RESULTS}")" ]; then
+		echo STARTED STEP 0
                 ml biology bwa samtools java
                 module load biology sentieon/202112.01
                 export SENTIEON_INSTALL_DIR=/share/software/user/restricted/sentieon/202112.01/ #your Sentieon package location
@@ -469,10 +470,18 @@ if [ $STEP -eq 1 ]; then
 		echo "d1,${NORMAL_SAMPLE_NAME%realigned_deduped_sorted.bam},bulk" >> metadata.csv
 
 
-		#get cross samples for panel, note that they need the correct naming convention or things will be wonky
-		#will need to change this to not have specific name after testing, dep on what dr. gawad wants can just change this to use 1 cross sample and 1 bulk 
+	#get cross samples for panel, note that they need the correct naming convention or things will be wonky
+	#will need to change this to not have specific name after testing, dep on what dr. gawad wants can just change this to use 1 cross sample and 1 bulk
+	if [ -n $CROSS_SAMPLE_DIR ]; then 
 		CROSS_BAM_NAMES=$(find $CROSS_SAMPLE_DIR -maxdepth 1 -name "*.bam" -not -name "*bulk*" -exec basename {} \;)
 
+
+
+  #get cross samples for panel, note that they need the correct naming convention or things will be wonky
+	#will need to change this to not have specific name after testing, dep on what dr. gawad wants can just change this to use 1 cross sample and 1 bulk
+	if [ -n $CROSS_SAMPLE_DIR ]; then 
+		CROSS_BAM_NAMES=$(find $CROSS_SAMPLE_DIR -maxdepth 1 -name "*.bam" -not -name "*bulk*" -exec basename {} \;)
+    
 		for i in ${CROSS_BAM_NAMES}; do
 			echo "d2,${i%.bqsr.marked.bam},SC" >> cross.csv
 		done
@@ -482,6 +491,7 @@ if [ $STEP -eq 1 ]; then
 		bulk=$(find $CROSS_SAMPLE_DIR -maxdepth 1 -name "bulk*.bam" -exec basename {} \;)
 
 		echo "d2,${bulk%.bqsr.marked.bam},bulk" >> metadata.csv
+
 
 
 		#cross sample panel will be off if bulk is not lower case in bam names
@@ -575,6 +585,7 @@ echo "### Running call_mutations SAMPLE: $SAMPLE_NAME Time: $(date) ###" >> $SCA
 
 #changed some core numbers (besides abmodel-n-cores) to hopefully make scan2 run smoother and also use all cores on cluster if posisble, get
 #rid of digest_depth_ncores and genotype_n_cores if this breaks stuff
+
 	if [ $SKIP_PANEL -eq 0 ]; then
 	    scan2 config \
 		--analysis call_mutations \
@@ -594,6 +605,7 @@ echo "### Running call_mutations SAMPLE: $SAMPLE_NAME Time: $(date) ###" >> $SCA
 		--cross-sample-panel $CROSS_SAMPLE_PANEL \
 		--regions-file $REGIONS_BED \
 		$SCAN2_BAM_ARGS 
+
 
 		scan2 validate
 	else
@@ -701,6 +713,7 @@ if [ $STEP -eq 3 ]; then
 		RDA="${SAMPLE_DIR}/scan2_object.rda"
 		echo "rda is ${RDA}"
 		SAMPLE_NAME=$(basename $SAMPLE_DIR)
+
 		if [ echo ${SAMPLE_NAME} | grep -q ${NORMAL_SAMPLE_NAME} ]; then
 			echo "this is the normal sample scan2 object; skipping"	
 		else
