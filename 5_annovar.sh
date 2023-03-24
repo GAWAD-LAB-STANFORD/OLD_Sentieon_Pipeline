@@ -526,23 +526,55 @@ pdfunite $SIGS_OUTPUTS/mutsig_plot_stacked* $RESULTS_DIR/01_individual_stacked_s
 cp $SIGS_OUTPUTS/01_combined*_stacked_mutsig_plot.pdf $RESULTS_DIR/
 
 
-### attempt to get the filtered files for convenience
+## attempt to get the filtered files for convenience
 
 #awk rows that have filter AND filter AND filter
-##grep -v intronic, grep -v UTR5 etc.
+#grep -v intronic, grep -v UTR5 etc.
 
 #idea is that original one shows it for all the cells, but this one filters so each row is only a thing that truly passed filters
 #basically did a bunch of the filtering for u but u prob want to look at the prefiltered one for most things
 
-## SNPS: 116=AD, 117=DP, 118=GQ
-##INDELS: 111=AD, 112=DP, 113=GQ
+# SNPS: 116=AD, 117=DP, 118=GQ
+#INDELS: 111=AD, 112=DP, 113=GQ
 
 
-#head -n 1    > 01_filtered_clonal_somatic_snvs.tsv
+# filter DP > 9, MQ > 58, AF_popmax < 0.1
+awk '$117 > 9 && $63 > 58 && $20 < 0.1' >> filtered_somatic_snvs
 
-#awk '$117 > 9' >> 01_
-# grep -v intronic ____ >> 01_filtered_clonal_somatic_snvs.tsv
+# get rid of rows with intronic, UTR5, UTR3, intergenic, ncRNA_intronic
+## this means exonic, splicing, stopgain, ncRNA_exonic are included 
+ grep -v intronic filtered_somatic_snvs > no_intronic_snvs
+ grep -v UTR5 no_intronic_snvs > no_UTR5_snvs
+ grep -v UTR3 no_UTR5_snvs > no_UTR3_snvs
+ grep -v intergenic no_UTR3_snvs > no_intergenic_snvs
+ grep -v ncRNA_intronic no_intergenic_snvs > no_ncRNA_intronic_snvs 
+ grep -v upstream no_ncRNA_intronic_snvs > no_upstream_snvs
+ grep -v downstream no_upstream_snvs > no_downstream_snvs 
 
+
+
+#get the header
+head -n 1 *_joint_germline_merged_extract_snp.hg38_multianno.tsv > 01_filtered_clonal_somatic_snvs.tsv
+cat no_downstream_snvs >> 01_filtered_clonal_somatic_snvs.tsv
+
+#do the same as above but for indels
+
+# filter DP > 9, MQ > 58, AF_popmax < 0.1
+awk '$112 > 9 && $62 > 58 && $20 < 0.1' >> filtered_somatic_indels
+
+# get rid of rows with intronic, UTR5, UTR3, intergenic, ncRNA_intronic
+## this means exonic, splicing, stopgain, ncRNA_exonic are included 
+ grep -v intronic filtered_somatic_indels > no_intronic_indels
+ grep -v UTR5 no_intronic_indels > no_UTR5_indels
+ grep -v UTR3 no_UTR5_indels > no_UTR3_indels
+ grep -v intergenic no_UTR3_indels > no_intergenic_indels
+ grep -v ncRNA_intronic no_intergenic_indels > no_ncRNA_intronic_indels 
+ grep -v upstream no_ncRNA_intronic_indels > no_upstream_indels
+ grep -v downstream no_upstream_indels > no_downstream_indels 
+ 
+#get the header
+head -n 1 *_joint_germline_merged_extract_indel.hg38_multianno.tsv  > 01_filtered_clonal_somatic_indels.tsv
+cat no_downstream_indels >> 01_filtered_clonal_somatic_indels.tsv
 
 
 if [[ $EMAIL -eq 1 ]]; then
