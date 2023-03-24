@@ -11,8 +11,9 @@
 RESULTS_DIR=$1
 REFERENCE_DIR=$2
 REF_FASTA=$3
-#NUMBER_THREADS=$4
+NUMBER_THREADS=$4
 SAMPLE_STRING=$5
+TARGETS_BED=$6
 SAMPLE_ARRAY=( $(echo ${SAMPLE_STRING} | sed 's/:/ /g') )
 SAMPLE=${SAMPLE_ARRAY[$(( $SLURM_ARRAY_TASK_ID - 1 ))]}
 
@@ -29,7 +30,7 @@ export SENTIEON_INSTALL_DIR=/share/software/user/restricted/sentieon/202112.01/ 
 export SENTIEON_LICENSE=license4.stanford.edu:5443 #your license file location
 
 echo "### Variant calling ### - START: $(date)"
-sentieon driver -t $NUMBER_THREADS -r $REF_FASTA -i $REALIGNED_BAM \
+sentieon driver -t $NUMBER_THREADS -r $REF_FASTA -i $REALIGNED_BAM --interval $TARGETS_BED\
     -q ${SAMPLE_NAME}_recal_data.table --algo Haplotyper --emit_mode gvcf \
      $VARIANT_VCF
 echo "### Variant calling ### - END: $(date)"

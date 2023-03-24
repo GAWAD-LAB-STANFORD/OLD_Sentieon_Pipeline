@@ -347,6 +347,9 @@ awk '$126>0.4 && $127>9' *_svc_merged_extract_snp.hg38_multianno.tsv | cut -f1-5
 ## pull Mutect calls out of GATK file
 grep -f candidates *_joint_germline_merged_extract_snp.hg38_multianno.tsv > all_variants.tsv
 
+head -n 1 *_joint_germline_merged_extract_snp.hg38_multianno.tsv > 01_all_somatic_snvs.tsv
+cat all_variants.tsv >> 01_all_somatic_snvs.tsv
+
 ## find sites with >1 sample called
 awk '$119 == "0/1" || $119 == "1/1"' all_variants.tsv | cut -f1-5 | sort | uniq -c | awk '$1>1' | cut -c9- | sort > multiple_cells
 
@@ -367,7 +370,7 @@ grep -f final_sites *_joint_germline_merged_extract_snp.hg38_multianno.tsv | gre
 
 ## add back header
 head -n1 *_joint_germline_merged_extract_snp.hg38_multianno.tsv > header
-cat header final_clonal_somatic_calls_pre.tsv >  01_final_clonal_somatic_calls.tsv
+cat header final_clonal_somatic_calls_pre.tsv >  01_final_clonal_somatic_snvs.tsv
 
 
 ##### filter for final indel somatic calls
@@ -375,6 +378,10 @@ cat header final_clonal_somatic_calls_pre.tsv >  01_final_clonal_somatic_calls.t
 awk '$126>0.4 && $127>9' *_svc_merged_extract_indel.hg38_multianno.tsv | cut -f1-5  | sort > indel_candidates
 ## pull Mutect calls out of GATK file
 grep -f indel_candidates *_joint_germline_merged_extract_indel.hg38_multianno.tsv > all_indel_variants.tsv
+
+head -n 1 *_joint_germline_merged_extract_indel.hg38_multianno.tsv > 01_all_somatic_indels.tsv
+cat all_indel_variants.tsv >> 01_all_somatic_indels.tsv
+
 ## find sites with >1 sample called
 awk '$114 == "0/1" || $114 == "1/1"' all_indel_variants.tsv | cut -f1-5 | sort | uniq -c | awk '$1>1' | cut -c9- | sort > multiple_indel_cells
 ## pull out calls with >1 sample called
@@ -517,6 +524,25 @@ ml system poppler/0.47.0
 pdfunite $SIGS_OUTPUTS/mutsig_plot_bar* $RESULTS_DIR/01_individual_bar_signatures.pdf
 pdfunite $SIGS_OUTPUTS/mutsig_plot_stacked* $RESULTS_DIR/01_individual_stacked_signatures.pdf
 cp $SIGS_OUTPUTS/01_combined*_stacked_mutsig_plot.pdf $RESULTS_DIR/
+
+
+### attempt to get the filtered files for convenience
+
+#awk rows that have filter AND filter AND filter
+##grep -v intronic, grep -v UTR5 etc.
+
+#idea is that original one shows it for all the cells, but this one filters so each row is only a thing that truly passed filters
+#basically did a bunch of the filtering for u but u prob want to look at the prefiltered one for most things
+
+## SNPS: 116=AD, 117=DP, 118=GQ
+##INDELS: 111=AD, 112=DP, 113=GQ
+
+
+#head -n 1    > 01_filtered_clonal_somatic_snvs.tsv
+
+#awk '$117 > 9' >> 01_
+# grep -v intronic ____ >> 01_filtered_clonal_somatic_snvs.tsv
+
 
 
 if [[ $EMAIL -eq 1 ]]; then

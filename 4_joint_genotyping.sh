@@ -22,7 +22,7 @@ REFERENCE_DIR=$2
 REF_FASTA=$3
 NUMBER_THREADS=$4
 PROJECT=$5
-SAMPLE_PREFIX=$6
+TARGETS_BED=$6
 echo "### Variant calling ### - START: $(date)"
 
 ERROR_DIR1="${RESULTS_DIR}/std_err_out_files/""%A_variant_call%x.err"
@@ -43,7 +43,7 @@ dbSNP="${REFERENCE_DIR}/GATK_Resource_Bundle_hg38/Homo_sapiens_assembly38.dbsnp1
 
 cd ${RESULTS_DIR}
 JOINT_VCF="${PROJECT}_joint_germline_merged.vcf"
-sentieon driver -r $REF_FASTA --algo GVCFtyper ${JOINT_VCF} ${SAMPLE_PREFIX}*.g.vcf
+sentieon driver --interval $TARGETS_BED -r $REF_FASTA --algo GVCFtyper ${JOINT_VCF} ${SAMPLE_PREFIX}*.g.vcf
 
 echo "### Variant calling ### - END: $(date)"
 
