@@ -217,34 +217,13 @@ perl ${ANNOVAR_DIR}/table_annovar.pl ${SNP_EXTRACT}.vcf.gz -vcfinput -operation 
     -out ${SNP_EXTRACT} -nastring . -remove -otherinfo \
     -protocol refGene,avsnp150,dbnsfp35c,clinvar_20190305,cosmic91_coding,cosmic91_noncoding,gnomad211_exome
 
-snp_command="perl ${ANNOVAR_DIR}/table_annovar.pl ${SNP_EXTRACT}.vcf.gz -vcfinput -operation g,f,f,f,f,f,f \
-${ANNOVAR_DIR}/humandb -buildver $ANNOVAR_GENOME_VERSION \
--out ${SNP_EXTRACT} -nastring . -remove -otherinfo \
--protocol refGene,avsnp150,dbnsfp35c,clinvar_20190305,cosmic91_coding,cosmic91_noncoding,gnomad211_exome"
 
-snp_pid=$(pgrep -f "$snp_command")
-
-echo "The PID of the indel perl command is: $snp_pid"
 
 perl ${ANNOVAR_DIR}/table_annovar.pl ${INDEL_EXTRACT}.vcf.gz -vcfinput -operation g,f,f,f,f,f,f \
     ${ANNOVAR_DIR}/humandb -buildver $ANNOVAR_GENOME_VERSION \
     -out ${INDEL_EXTRACT} -nastring . -remove -otherinfo \
     -protocol refGene,avsnp150,dbnsfp35c,clinvar_20190305,cosmic91_coding,cosmic91_noncoding,gnomad211_exome
 
-indel_command="perl ${ANNOVAR_DIR}/table_annovar.pl ${INDEL_EXTRACT}.vcf.gz -vcfinput -operation g,f,f,f,f,f,f \
-${ANNOVAR_DIR}/humandb -buildver $ANNOVAR_GENOME_VERSION \
--out ${INDEL_EXTRACT} -nastring . -remove -otherinfo \
--protocol refGene,avsnp150,dbnsfp35c,clinvar_20190305,cosmic91_coding,cosmic91_noncoding,gnomad211_exome"
-
-# Get the PID of the indel perl command
-indel_pid=$(pgrep -f "$indel_command")
-
-# Print the PID to the console
-echo "The PID of the indel perl command is: $indel_pid"
-
-#enforce waiting for the annovar commands to finish, since rest of script failed just now for no reason cuz it didn't wait i have no clue why
-wait $snp_pid
-wait $indel_pid
 
 
 bgzip ${SNP_EXTRACT}.${ANNOVAR_GENOME_VERSION}_multianno.vcf
@@ -551,8 +530,7 @@ pdfunite $SIGS_OUTPUTS/mutsig_plot_stacked* $RESULTS_DIR/01_individual_stacked_s
 cp $SIGS_OUTPUTS/01_combined*_stacked_mutsig_plot.pdf $RESULTS_DIR/
 
 
-## attempt to get the filtered files for convenience
-## NOTE this doesn't properly filter VAFs for you still, just do that in excel lol
+## attempt to get the filtered files for convenience, calculates the VAF column for you
 
 
 #awk rows that have filter AND filter AND filter
@@ -569,7 +547,7 @@ awk 'BEGIN{FS=OFS="\t"} NR==1{$(NF+1)="VAF"} {print}' header > vaf_header_snp
 awk 'BEGIN{FS=OFS="\t"} NR==1{$(NF+1)="VAF"} {print}' indel_header > vaf_header_indel
 awk  'BEGIN{OFS="\t"} {if (split($111, a, ",") == 2 && $112 != 0) $118 = a[2] / $112; else $118 = "NaN"; if ($118 != "NaN") print $0}' 01_final_clonal_indel_calls.tsv > test.tsv
 
-# filter DP > 9, MQ > 58, AF_popmax < 0.1
+# filter DP > 9, MQ > 58, AF_popmax < 0.1, VAF > 0.2
 
 awk  'BEGIN{OFS="\t"} {if (split($116, a, ",") == 2 && $117 != 0) $123 = a[2] / $117; else $123 = "NaN"; if ($123 != "NaN") print $0}' 01_final_clonal_somatic_snvs.tsv > vaf_added_snvs.tsv
 awk '$117 > 9 && $63 > 58 && $20 < 0.1 && $123 > 0.2' vaf_added_snvs.tsv > filtered_somatic_snvs
@@ -583,12 +561,12 @@ awk '$117 > 9 && $63 > 58 && $20 < 0.1 && $123 > 0.2' vaf_added_snvs.tsv > filte
  grep -v ncRNA_intronic no_intergenic_snvs > no_ncRNA_intronic_snvs 
  grep -v upstream no_ncRNA_intronic_snvs > no_upstream_snvs
  grep -v downstream no_upstream_snvs > no_downstream_snvs 
-
+ grep -v synonymous_SNV no_downstream_snvs > no_synonymous
 
 
 #get the header
 head -n 1 vaf_header_snp > 01_filtered_clonal_somatic_snvs.tsv
-cat no_downstream_snvs >> 01_filtered_clonal_somatic_snvs.tsv
+cat no_synonymous >> 01_filtered_clonal_somatic_snvs.tsv
 
 #do the same as above but for indels
 
