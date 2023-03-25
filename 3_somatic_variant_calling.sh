@@ -22,8 +22,7 @@ REF_FASTA=$3
 NORMAL_SAMPLE_NAME=$5
 SAMPLE_STRING=$6
 dbSNP=$7
-SAMPLE_PREFIX=$8
-
+TARGETS_BED=$8
 NUMBER_THREADS=16
 
 SAMPLE_ARRAY=( $(echo ${SAMPLE_STRING} | sed 's/:/ /g') )
@@ -99,7 +98,7 @@ SEGMENTS="${CONTAMINATION_DATA}.segments"
 #For some reason using brackets like they tell you to on SENTIEON's website breaks this
 #Can't get it to run the two other algo calls in one sentieon call so seperated them, prob will be less eficient Sadge
 
- sentieon driver -t $NUMBER_THREADS -r $REF_FASTA \
+ sentieon driver -t $NUMBER_THREADS -r $REF_FASTA --interval $TARGETS_BED \
    -i ${RESULTS_DIR}"/"${TUMOR_REALIGNED_BAM} -q ${RESULTS_DIR}"/"${TUMOR_RECAL_TABLE} \
    -i ${RESULTS_DIR}"/"${NORMAL_REALIGN_BAM} -q ${RESULTS_DIR}"/"${NORMAL_RECAL_TABLE} \
    --algo TNscope --tumor_sample ${SAMPLE} \

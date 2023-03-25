@@ -217,10 +217,14 @@ perl ${ANNOVAR_DIR}/table_annovar.pl ${SNP_EXTRACT}.vcf.gz -vcfinput -operation 
     -out ${SNP_EXTRACT} -nastring . -remove -otherinfo \
     -protocol refGene,avsnp150,dbnsfp35c,clinvar_20190305,cosmic91_coding,cosmic91_noncoding,gnomad211_exome
 
+
+
 perl ${ANNOVAR_DIR}/table_annovar.pl ${INDEL_EXTRACT}.vcf.gz -vcfinput -operation g,f,f,f,f,f,f \
     ${ANNOVAR_DIR}/humandb -buildver $ANNOVAR_GENOME_VERSION \
     -out ${INDEL_EXTRACT} -nastring . -remove -otherinfo \
     -protocol refGene,avsnp150,dbnsfp35c,clinvar_20190305,cosmic91_coding,cosmic91_noncoding,gnomad211_exome
+
+
 
 bgzip ${SNP_EXTRACT}.${ANNOVAR_GENOME_VERSION}_multianno.vcf
 
@@ -347,6 +351,9 @@ awk '$126>0.4 && $127>9' *_svc_merged_extract_snp.hg38_multianno.tsv | cut -f1-5
 ## pull Mutect calls out of GATK file
 grep -f candidates *_joint_germline_merged_extract_snp.hg38_multianno.tsv > all_variants.tsv
 
+head -n 1 *_joint_germline_merged_extract_snp.hg38_multianno.tsv > 01_all_somatic_snvs.tsv
+cat all_variants.tsv >> 01_all_somatic_snvs.tsv
+
 ## find sites with >1 sample called
 awk '$119 == "0/1" || $119 == "1/1"' all_variants.tsv | cut -f1-5 | sort | uniq -c | awk '$1>1' | cut -c9- | sort > multiple_cells
 
@@ -367,7 +374,7 @@ grep -f final_sites *_joint_germline_merged_extract_snp.hg38_multianno.tsv | gre
 
 ## add back header
 head -n1 *_joint_germline_merged_extract_snp.hg38_multianno.tsv > header
-cat header final_clonal_somatic_calls_pre.tsv >  01_final_clonal_somatic_calls.tsv
+cat header final_clonal_somatic_calls_pre.tsv >  01_final_clonal_somatic_snvs.tsv
 
 
 ##### filter for final indel somatic calls
@@ -375,6 +382,10 @@ cat header final_clonal_somatic_calls_pre.tsv >  01_final_clonal_somatic_calls.t
 awk '$126>0.4 && $127>9' *_svc_merged_extract_indel.hg38_multianno.tsv | cut -f1-5  | sort > indel_candidates
 ## pull Mutect calls out of GATK file
 grep -f indel_candidates *_joint_germline_merged_extract_indel.hg38_multianno.tsv > all_indel_variants.tsv
+
+head -n 1 *_joint_germline_merged_extract_indel.hg38_multianno.tsv > 01_all_somatic_indels.tsv
+cat all_indel_variants.tsv >> 01_all_somatic_indels.tsv
+
 ## find sites with >1 sample called
 awk '$114 == "0/1" || $114 == "1/1"' all_indel_variants.tsv | cut -f1-5 | sort | uniq -c | awk '$1>1' | cut -c9- | sort > multiple_indel_cells
 ## pull out calls with >1 sample called
@@ -438,7 +449,7 @@ sbatch -c 2 --mem=32G -p cgawad --time=24:00:00 -e $STD_ERR_OUT_DIR/%A_${TSV_NAM
 
 
 ## generate a file with all MUTECT calls but quality filtered such that user can look at and compare potential germline calls
-
+'
 ##currently this awk doesn't work and produces an empty tsv 2/14/2023
 #awk '$62 > 40' *_joint_germline_merged_extract_snp.hg38_multianno.tsv > temp_mq40.tsv
 #awk '$33 > 0' temp_mq40.tsv > 01_all_mutect_germline_included.tsv
@@ -517,6 +528,65 @@ ml system poppler/0.47.0
 pdfunite $SIGS_OUTPUTS/mutsig_plot_bar* $RESULTS_DIR/01_individual_bar_signatures.pdf
 pdfunite $SIGS_OUTPUTS/mutsig_plot_stacked* $RESULTS_DIR/01_individual_stacked_signatures.pdf
 cp $SIGS_OUTPUTS/01_combined*_stacked_mutsig_plot.pdf $RESULTS_DIR/
+
+
+## attempt to get the filtered files for convenience, calculates the VAF column for you
+
+
+#awk rows that have filter AND filter AND filter
+#grep -v intronic, grep -v UTR5 etc.
+
+#idea is that original one shows it for all the cells, but this one filters so each row is only a thing that truly passed filters
+#basically did a bunch of the filtering for u but u prob want to look at the prefiltered one for most things
+
+# SNPS: 116=AD, 117=DP, 118=GQ
+#INDELS: 111=AD, 112=DP, 113=GQ
+
+
+awk 'BEGIN{FS=OFS="\t"} NR==1{$(NF+1)="VAF"} {print}' header > vaf_header_snp
+awk 'BEGIN{FS=OFS="\t"} NR==1{$(NF+1)="VAF"} {print}' indel_header > vaf_header_indel
+awk  'BEGIN{OFS="\t"} {if (split($111, a, ",") == 2 && $112 != 0) $118 = a[2] / $112; else $118 = "NaN"; if ($118 != "NaN") print $0}' 01_final_clonal_indel_calls.tsv > test.tsv
+
+# filter DP > 9, MQ > 58, AF_popmax < 0.1, VAF > 0.2
+
+awk  'BEGIN{OFS="\t"} {if (split($116, a, ",") == 2 && $117 != 0) $123 = a[2] / $117; else $123 = "NaN"; if ($123 != "NaN") print $0}' 01_final_clonal_somatic_snvs.tsv > vaf_added_snvs.tsv
+awk '$117 > 9 && $63 > 58 && $20 < 0.1 && $123 > 0.2' vaf_added_snvs.tsv > filtered_somatic_snvs
+
+# get rid of rows with intronic, UTR5, UTR3, intergenic, ncRNA_intronic
+## this means exonic, splicing, stopgain, ncRNA_exonic are included 
+ grep -v intronic filtered_somatic_snvs > no_intronic_snvs
+ grep -v UTR5 no_intronic_snvs > no_UTR5_snvs
+ grep -v UTR3 no_UTR5_snvs > no_UTR3_snvs
+ grep -v intergenic no_UTR3_snvs > no_intergenic_snvs
+ grep -v ncRNA_intronic no_intergenic_snvs > no_ncRNA_intronic_snvs 
+ grep -v upstream no_ncRNA_intronic_snvs > no_upstream_snvs
+ grep -v downstream no_upstream_snvs > no_downstream_snvs 
+ grep -v synonymous_SNV no_downstream_snvs > no_synonymous
+
+
+#get the header
+head -n 1 vaf_header_snp > 01_filtered_clonal_somatic_snvs.tsv
+cat no_synonymous >> 01_filtered_clonal_somatic_snvs.tsv
+
+#do the same as above but for indels
+
+# filter DP > 9, MQ > 58, AF_popmax < 0.1
+awk  'BEGIN{OFS="\t"} {if (split($111, a, ",") == 2 && $112 != 0) $118 = a[2] / $112; else $118 = "NaN"; if ($118 != "NaN") print $0}' 01_final_clonal_indel_calls.tsv > vaf_added_indels.tsv
+awk '$112 > 9 && $62 > 58 && $20 < 0.1' vaf_added_indels.tsv > filtered_somatic_indels
+
+# get rid of rows with intronic, UTR5, UTR3, intergenic, ncRNA_intronic
+## this means exonic, splicing, stopgain, ncRNA_exonic are included 
+ grep -v intronic filtered_somatic_indels > no_intronic_indels
+ grep -v UTR5 no_intronic_indels > no_UTR5_indels
+ grep -v UTR3 no_UTR5_indels > no_UTR3_indels
+ grep -v intergenic no_UTR3_indels > no_intergenic_indels
+ grep -v ncRNA_intronic no_intergenic_indels > no_ncRNA_intronic_indels 
+ grep -v upstream no_ncRNA_intronic_indels > no_upstream_indels
+ grep -v downstream no_upstream_indels > no_downstream_indels 
+ 
+#get the header
+head -n 1 vaf_header_indel > 01_filtered_clonal_somatic_indels.tsv
+cat no_downstream_indels >> 01_filtered_clonal_somatic_indels.tsv
 
 
 if [[ $EMAIL -eq 1 ]]; then
