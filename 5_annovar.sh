@@ -217,10 +217,35 @@ perl ${ANNOVAR_DIR}/table_annovar.pl ${SNP_EXTRACT}.vcf.gz -vcfinput -operation 
     -out ${SNP_EXTRACT} -nastring . -remove -otherinfo \
     -protocol refGene,avsnp150,dbnsfp35c,clinvar_20190305,cosmic91_coding,cosmic91_noncoding,gnomad211_exome
 
+snp_command="perl ${ANNOVAR_DIR}/table_annovar.pl ${SNP_EXTRACT}.vcf.gz -vcfinput -operation g,f,f,f,f,f,f \
+${ANNOVAR_DIR}/humandb -buildver $ANNOVAR_GENOME_VERSION \
+-out ${SNP_EXTRACT} -nastring . -remove -otherinfo \
+-protocol refGene,avsnp150,dbnsfp35c,clinvar_20190305,cosmic91_coding,cosmic91_noncoding,gnomad211_exome"
+
+snp_pid=$(pgrep -f "$snp_command")
+
+echo "The PID of the indel perl command is: $snp_pid"
+
 perl ${ANNOVAR_DIR}/table_annovar.pl ${INDEL_EXTRACT}.vcf.gz -vcfinput -operation g,f,f,f,f,f,f \
     ${ANNOVAR_DIR}/humandb -buildver $ANNOVAR_GENOME_VERSION \
     -out ${INDEL_EXTRACT} -nastring . -remove -otherinfo \
     -protocol refGene,avsnp150,dbnsfp35c,clinvar_20190305,cosmic91_coding,cosmic91_noncoding,gnomad211_exome
+
+indel_command="perl ${ANNOVAR_DIR}/table_annovar.pl ${INDEL_EXTRACT}.vcf.gz -vcfinput -operation g,f,f,f,f,f,f \
+${ANNOVAR_DIR}/humandb -buildver $ANNOVAR_GENOME_VERSION \
+-out ${INDEL_EXTRACT} -nastring . -remove -otherinfo \
+-protocol refGene,avsnp150,dbnsfp35c,clinvar_20190305,cosmic91_coding,cosmic91_noncoding,gnomad211_exome"
+
+# Get the PID of the indel perl command
+indel_pid=$(pgrep -f "$indel_command")
+
+# Print the PID to the console
+echo "The PID of the indel perl command is: $indel_pid"
+
+#enforce waiting for the annovar commands to finish, since rest of script failed just now for no reason cuz it didn't wait i have no clue why
+wait $snp_pid
+wait $indel_pid
+
 
 bgzip ${SNP_EXTRACT}.${ANNOVAR_GENOME_VERSION}_multianno.vcf
 
@@ -445,7 +470,7 @@ sbatch -c 2 --mem=32G -p cgawad --time=24:00:00 -e $STD_ERR_OUT_DIR/%A_${TSV_NAM
 
 
 ## generate a file with all MUTECT calls but quality filtered such that user can look at and compare potential germline calls
-
+'
 ##currently this awk doesn't work and produces an empty tsv 2/14/2023
 #awk '$62 > 40' *_joint_germline_merged_extract_snp.hg38_multianno.tsv > temp_mq40.tsv
 #awk '$33 > 0' temp_mq40.tsv > 01_all_mutect_germline_included.tsv
@@ -527,6 +552,8 @@ cp $SIGS_OUTPUTS/01_combined*_stacked_mutsig_plot.pdf $RESULTS_DIR/
 
 
 ## attempt to get the filtered files for convenience
+## NOTE this doesn't properly filter VAFs for you still, just do that in excel lol
+
 
 #awk rows that have filter AND filter AND filter
 #grep -v intronic, grep -v UTR5 etc.
@@ -538,8 +565,14 @@ cp $SIGS_OUTPUTS/01_combined*_stacked_mutsig_plot.pdf $RESULTS_DIR/
 #INDELS: 111=AD, 112=DP, 113=GQ
 
 
+awk 'BEGIN{FS=OFS="\t"} NR==1{$(NF+1)="VAF"} {print}' header > vaf_header_snp
+awk 'BEGIN{FS=OFS="\t"} NR==1{$(NF+1)="VAF"} {print}' indel_header > vaf_header_indel
+awk  'BEGIN{OFS="\t"} {if (split($111, a, ",") == 2 && $112 != 0) $118 = a[2] / $112; else $118 = "NaN"; if ($118 != "NaN") print $0}' 01_final_clonal_indel_calls.tsv > test.tsv
+
 # filter DP > 9, MQ > 58, AF_popmax < 0.1
-awk '$117 > 9 && $63 > 58 && $20 < 0.1' >> filtered_somatic_snvs
+
+awk  'BEGIN{OFS="\t"} {if (split($116, a, ",") == 2 && $117 != 0) $123 = a[2] / $117; else $123 = "NaN"; if ($123 != "NaN") print $0}' 01_final_clonal_somatic_snvs.tsv > vaf_added_snvs.tsv
+awk '$117 > 9 && $63 > 58 && $20 < 0.1 && $123 > 0.2' vaf_added_snvs.tsv > filtered_somatic_snvs
 
 # get rid of rows with intronic, UTR5, UTR3, intergenic, ncRNA_intronic
 ## this means exonic, splicing, stopgain, ncRNA_exonic are included 
@@ -554,13 +587,14 @@ awk '$117 > 9 && $63 > 58 && $20 < 0.1' >> filtered_somatic_snvs
 
 
 #get the header
-head -n 1 *_joint_germline_merged_extract_snp.hg38_multianno.tsv > 01_filtered_clonal_somatic_snvs.tsv
+head -n 1 vaf_header_snp > 01_filtered_clonal_somatic_snvs.tsv
 cat no_downstream_snvs >> 01_filtered_clonal_somatic_snvs.tsv
 
 #do the same as above but for indels
 
 # filter DP > 9, MQ > 58, AF_popmax < 0.1
-awk '$112 > 9 && $62 > 58 && $20 < 0.1' >> filtered_somatic_indels
+awk  'BEGIN{OFS="\t"} {if (split($111, a, ",") == 2 && $112 != 0) $118 = a[2] / $112; else $118 = "NaN"; if ($118 != "NaN") print $0}' 01_final_clonal_indel_calls.tsv > vaf_added_indels.tsv
+awk '$112 > 9 && $62 > 58 && $20 < 0.1' vaf_added_indels.tsv > filtered_somatic_indels
 
 # get rid of rows with intronic, UTR5, UTR3, intergenic, ncRNA_intronic
 ## this means exonic, splicing, stopgain, ncRNA_exonic are included 
@@ -573,7 +607,7 @@ awk '$112 > 9 && $62 > 58 && $20 < 0.1' >> filtered_somatic_indels
  grep -v downstream no_upstream_indels > no_downstream_indels 
  
 #get the header
-head -n 1 *_joint_germline_merged_extract_indel.hg38_multianno.tsv  > 01_filtered_clonal_somatic_indels.tsv
+head -n 1 vaf_header_indel > 01_filtered_clonal_somatic_indels.tsv
 cat no_downstream_indels >> 01_filtered_clonal_somatic_indels.tsv
 
 
