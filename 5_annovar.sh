@@ -530,63 +530,27 @@ pdfunite $SIGS_OUTPUTS/mutsig_plot_stacked* $RESULTS_DIR/01_individual_stacked_s
 cp $SIGS_OUTPUTS/01_combined*_stacked_mutsig_plot.pdf $RESULTS_DIR/
 
 
-## attempt to get the filtered files for convenience, calculates the VAF column for you
-
-
-#awk rows that have filter AND filter AND filter
-#grep -v intronic, grep -v UTR5 etc.
-
-#idea is that original one shows it for all the cells, but this one filters so each row is only a thing that truly passed filters
-#basically did a bunch of the filtering for u but u prob want to look at the prefiltered one for most things
 
 # SNPS: 116=AD, 117=DP, 118=GQ
 #INDELS: 111=AD, 112=DP, 113=GQ
 
 
-awk 'BEGIN{FS=OFS="\t"} NR==1{$(NF+1)="VAF"} {print}' header > vaf_header_snp
-awk 'BEGIN{FS=OFS="\t"} NR==1{$(NF+1)="VAF"} {print}' indel_header > vaf_header_indel
-awk  'BEGIN{OFS="\t"} {if (split($111, a, ",") == 2 && $112 != 0) $118 = a[2] / $112; else $118 = "NaN"; if ($118 != "NaN") print $0}' 01_final_clonal_indel_calls.tsv > test.tsv
 
-# filter DP > 9, MQ > 58, AF_popmax < 0.1, VAF > 0.2
 
-awk  'BEGIN{OFS="\t"} {if (split($116, a, ",") == 2 && $117 != 0) $123 = a[2] / $117; else $123 = "NaN"; if ($123 != "NaN") print $0}' 01_final_clonal_somatic_snvs.tsv > vaf_added_snvs.tsv
-awk '$117 > 9 && $63 > 58 && $20 < 0.1 && $123 > 0.2' vaf_added_snvs.tsv > filtered_somatic_snvs
 
-# get rid of rows with intronic, UTR5, UTR3, intergenic, ncRNA_intronic
-## this means exonic, splicing, stopgain, ncRNA_exonic are included 
- grep -v intronic filtered_somatic_snvs > no_intronic_snvs
- grep -v UTR5 no_intronic_snvs > no_UTR5_snvs
- grep -v UTR3 no_UTR5_snvs > no_UTR3_snvs
- grep -v intergenic no_UTR3_snvs > no_intergenic_snvs
- grep -v ncRNA_intronic no_intergenic_snvs > no_ncRNA_intronic_snvs 
- grep -v upstream no_ncRNA_intronic_snvs > no_upstream_snvs
- grep -v downstream no_upstream_snvs > no_downstream_snvs 
- grep -v synonymous_SNV no_downstream_snvs > no_synonymous
-
+grep -E “nonsyn|stop|splic” 01_final_clonal_somatic_snvs.tsv > functional_snvs
 
 #get the header
-head -n 1 vaf_header_snp > 01_filtered_clonal_somatic_snvs.tsv
-cat no_synonymous >> 01_filtered_clonal_somatic_snvs.tsv
+head -n 1 header > 01_functional_clonal_somatic_snvs.tsv
+cat functional_snvs >> 01_functional_clonal_somatic_snvs.tsv
 
-#do the same as above but for indels
 
-# filter DP > 9, MQ > 58, AF_popmax < 0.1
-awk  'BEGIN{OFS="\t"} {if (split($111, a, ",") == 2 && $112 != 0) $118 = a[2] / $112; else $118 = "NaN"; if ($118 != "NaN") print $0}' 01_final_clonal_indel_calls.tsv > vaf_added_indels.tsv
-awk '$112 > 9 && $62 > 58 && $20 < 0.1' vaf_added_indels.tsv > filtered_somatic_indels
+grep -E "insert|delet|frameshift|exonic" 01_final_clonal_indel_calls.tsv > functional_indels
+grep -v ncRNA functional_indels > functional_indels2
 
-# get rid of rows with intronic, UTR5, UTR3, intergenic, ncRNA_intronic
-## this means exonic, splicing, stopgain, ncRNA_exonic are included 
- grep -v intronic filtered_somatic_indels > no_intronic_indels
- grep -v UTR5 no_intronic_indels > no_UTR5_indels
- grep -v UTR3 no_UTR5_indels > no_UTR3_indels
- grep -v intergenic no_UTR3_indels > no_intergenic_indels
- grep -v ncRNA_intronic no_intergenic_indels > no_ncRNA_intronic_indels 
- grep -v upstream no_ncRNA_intronic_indels > no_upstream_indels
- grep -v downstream no_upstream_indels > no_downstream_indels 
- 
 #get the header
-head -n 1 vaf_header_indel > 01_filtered_clonal_somatic_indels.tsv
-cat no_downstream_indels >> 01_filtered_clonal_somatic_indels.tsv
+head -n 1 vaf_header_indel > 01_functional_clonal_somatic_indels.tsv
+cat functional_indels2 >> 01_functional_clonal_somatic_indels.tsv
 
 
 if [[ $EMAIL -eq 1 ]]; then
