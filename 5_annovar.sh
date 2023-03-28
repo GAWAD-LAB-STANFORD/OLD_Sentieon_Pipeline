@@ -516,9 +516,9 @@ conda activate scan2_sigs #<- use a conda env that is copied from update_scan2 a
 SIGS_OUTPUTS=$RESULTS_DIR/deconstructSigsOutputs
 mkdir -p $SIGS_OUTPUTS
 
-Rscript deconstructSigs.R 01_final_clonal_somatic_calls.tsv $SIGS_OUTPUTS
+Rscript deconstructSigs.R $SIGS_OUTPUTS/ 01_final_clonal_somatic_calls.tsv 
 mv $SIGS_OUTPUTS/01_combined_stacked_mutsig_plot.pdf $SIGS_OUTPUTS/01_combined_clonal_stacked_mutsig_plot.pdf
-Rscript deconstructSigs.R 01_final_non_clonal_somatic_calls.tsv $SIGS_OUTPUTS 
+Rscript deconstructSigs.R $SIGS_OUTPUTS/ 01_final_non_clonal_somatic_calls.tsv  
 mv $SIGS_OUTPUTS/01_combined_stacked_mutsig_plot.pdf $SIGS_OUTPUTS/01_combined_non_clonal_stacked_mutsig_plot.pdf
 
 ## use pdfunite now to merge the graphs
