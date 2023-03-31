@@ -19,8 +19,8 @@ results <- args[1] #<- i'm lazy add a slash to the end of this either while inpu
 tsv <- args[2] #<- tsv should be absolute path and file name
 
 setwd(results)
-
-load(file = "/oak/stanford/groups/cgawad/Reference_Files/GATK_Resource_Bundle_hg38/signatures.COSMIC_v3.3.1_SBS_GRCh38.rda")  ### <- make sure to put this in a good place in reference files
+load(file = "/oak/stanford/groups/cgawad/Reference_Files/GATK_Resource_Bundle_hg38/signatures.COSMIC_v3.3.1_SBS_GRCh38.rda") 
+ ### <- make sure to put this in a good place in reference files
 sigpro<-sig
 
 base<-c("A","T","G","C")
@@ -62,30 +62,31 @@ sigs.input <- mut.to.sigs.input(mut.ref = df.mut,
 
 
 ## make histograms for each individually
-for (sample in unique(df.mut$SAMPLE)){
-  print(sample)
-  temp <- whichSignatures(tumor.ref = sigs.input,
-                          signatures.ref = sigpro, 
-                          contexts.needed = TRUE,
-                          sample.id = sample)
-  pdf(file = paste0(results, "mutsig_plot_bar", "_", sample, ".pdf"),   # The directory you want to save the file in
-      width = 8, # The width of the plot in inches
-      height = 8) # The height of the plot in inches
-  
-  tryCatch(
-    {
-      
-      
-      plotSignatures(temp, sub = sample)
-    },
-    error = function(e) {
-      # If an error occurs, print a message but continue to next iteration
-      cat(paste0("Error occurred while plotting signatures for sample ", sample, ":\n", conditionMessage(e), "\n"))
-    }
-  )
-  dev.off()
-  
-}
+## THIS IS NOT WORKING AT ALL
+#for (sample in unique(df.mut$SAMPLE)){
+#  print(sample)
+#  temp <- whichSignatures(tumor.ref = sigs.input,
+#                          signatures.ref = sigpro, 
+#                          contexts.needed = TRUE,
+#                          sample.id = sample)
+#  pdf(file = paste0(results, "mutsig_plot_bar", "_", sample, ".pdf"),   # The directory you want to save the file in
+#      width = 8, # The width of the plot in inches
+#      height = 8) # The height of the plot in inches
+#  
+#  tryCatch(
+#    {
+#      
+#      ## WHY DOES THIS NOT WORK??????
+#      plotSignatures(temp, sub = sample)
+#    },
+#    error = function(e) {
+#      # If an error occurs, print a message but continue to next iteration
+#      cat(paste0("Error occurred while plotting signatures for sample ", sample, ":\n", conditionMessage(e), "\n"))
+#    }
+#  )
+#  dev.off()
+#  
+#}
 
 ##make the stacked bar plots for each indivdually
 

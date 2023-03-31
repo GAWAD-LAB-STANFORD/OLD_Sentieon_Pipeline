@@ -12,7 +12,7 @@ echo "### Annotating SNPs and Indels ###: $(date)"
 ml purge
 ml gsl/2.3
 ml java/1.8.0_131 perl/5.26.0 biology gatk/4.1.4.1 bedtools samtools/1.8 vcftools/0.1.15
-export R_LIBS="/home/groups/cgawad/R_libs"
+#export R_LIBS="/home/groups/cgawad/R_libs"
 ml python/3.6.1 system ghostscript/9.53.2
 ml math py-numpy/1.19.2_py36 py-pandas/1.0.3_py36
 export PATH=${PYTHON_LIBS}:$PATH
@@ -215,14 +215,14 @@ INDEL_EXTRACT=${SNP_PREFIX}_extract_indel
 perl ${ANNOVAR_DIR}/table_annovar.pl ${SNP_EXTRACT}.vcf.gz -vcfinput -operation g,f,f,f,f,f,f \
     ${ANNOVAR_DIR}/humandb -buildver $ANNOVAR_GENOME_VERSION \
     -out ${SNP_EXTRACT} -nastring . -remove -otherinfo \
-    -protocol refGene,avsnp150,dbnsfp35c,clinvar_20190305,cosmic91_coding,cosmic91_noncoding,gnomad211_exome
+    -protocol refGene,avsnp150,dbnsfp35c,clinvar_20221231,cosmic91_coding,cosmic91_noncoding,gnomad211_exome
 
 
 
 perl ${ANNOVAR_DIR}/table_annovar.pl ${INDEL_EXTRACT}.vcf.gz -vcfinput -operation g,f,f,f,f,f,f \
     ${ANNOVAR_DIR}/humandb -buildver $ANNOVAR_GENOME_VERSION \
     -out ${INDEL_EXTRACT} -nastring . -remove -otherinfo \
-    -protocol refGene,avsnp150,dbnsfp35c,clinvar_20190305,cosmic91_coding,cosmic91_noncoding,gnomad211_exome
+    -protocol refGene,avsnp150,dbnsfp35c,clinvar_20221231,cosmic91_coding,cosmic91_noncoding,gnomad211_exome
 
 
 
@@ -355,10 +355,10 @@ head -n 1 *_joint_germline_merged_extract_snp.hg38_multianno.tsv > 01_all_somati
 cat all_variants.tsv >> 01_all_somatic_snvs.tsv
 
 ## find sites with >1 sample called
-awk '$119 == "0/1" || $119 == "1/1"' all_variants.tsv | cut -f1-5 | sort | uniq -c | awk '$1>1' | cut -c9- | sort > multiple_cells
+awk '$119 == "0/1" || $119 == "1/1"' 01_all_variants.tsv | cut -f1-5 | sort | uniq -c | awk '$1>1' | cut -c9- | sort > multiple_cells
 
 ## pull out calls with >1 sample called
-grep -f multiple_cells all_variants.tsv > candidates.tsv
+grep -f multiple_cells 01_all_variants.tsv > candidates.tsv
 
 ## calculate allele frequency for each call
 awk '{gsub(",","\t",$116)}1' candidates.tsv | sed 's/ /\t/g' | awk '{gsub("0","0.000001",$117)}1' | sed 's/ /\t/g' | awk '$118=$117/($116+$117)' | sed 's/ /\t/g' | awk '$123 = $1"_"$2"_"$3"_"$4"_"$5' | sed 's/ /\t/g'  > all_variants_AF.tsv
@@ -498,9 +498,9 @@ I_TSV_NAME="All_indel_calls"
 
 sbatch -c 2 --mem=32G -p cgawad --time=24:00:00 -e $STD_ERR_OUT_DIR/%A_${TSV_NAME}_sigprofile_%x.err -o $STD_ERR_OUT_DIR/%A_${TSV_NAME}_sigprofile_%x.out ${SCRIPT_DIR}/Scan2_SigProfiler.sh --tsv 01_final_clonal_indel_calls.tsv --script_dir ${SCRIPT_DIR} --results_dir ${RESULTS_DIR} --project ${I_TSV_NAME}
 
-grep athogenic *final.tsv > known_pathogenic.tsv
-head -n1 *snp*final.tsv > header2
-cat header2 known_pathogenic.tsv > 01_germline_known_pathogenic.tsv
+grep athogenic *merged_extract*.tsv > known_pathogenic.tsv
+#head -n1 *snp*final.tsv > header2
+cat header known_pathogenic.tsv > 01_germline_known_pathogenic.tsv
 
 ### run deconstructSigs for clonal and non-clonal snv calls, note if something errored in scan2 doing this u have to fix it here too
 
@@ -510,16 +510,19 @@ source /home/groups/cgawad/miniconda3/etc/profile.d/conda.sh
 
 conda deactivate
 
-conda activate scan2_sigs #<- use a conda env that is copied from update_scan2 and add the packages needed for deconstructsigs
-
+conda activate /home/groups/cgawad/miniconda3/envs/scan2_sigs 
 
 SIGS_OUTPUTS=$RESULTS_DIR/deconstructSigsOutputs
 mkdir -p $SIGS_OUTPUTS
 
-Rscript deconstructSigs.R $SIGS_OUTPUTS/ 01_final_clonal_somatic_calls.tsv 
-mv $SIGS_OUTPUTS/01_combined_stacked_mutsig_plot.pdf $SIGS_OUTPUTS/01_combined_clonal_stacked_mutsig_plot.pdf
-Rscript deconstructSigs.R $SIGS_OUTPUTS/ 01_final_non_clonal_somatic_calls.tsv  
-mv $SIGS_OUTPUTS/01_combined_stacked_mutsig_plot.pdf $SIGS_OUTPUTS/01_combined_non_clonal_stacked_mutsig_plot.pdf
+
+Rscript --verbose $PIPELINE_DIR/deconstructSigs.R $SIGS_OUTPUTS/ $RESULTS_DIR/01_final_clonal_somatic_calls.tsv > $STD_ERR_OUT_DIR/deconstructSigs_clonal.Rout 2>&1
+Rscript --verbose $PIPELINE_DIR/deconstructSigs.R $SIGS_OUTPUTS/ $RESULTS_DIR/01_final_non_clonal_somatic_calls.tsv > $STD_ERR_OUT_DIR/deconstructSigs_nc.Rout 2>&1
+
+#sbatch -c 2 --mem=32G --time=24:00:00 -p cgawad -o "$STD_ERR_OUT_DIR/%A_deconstructSigs_clonal.out" --wrap="Rscript $PIPELINE_DIR/deconstructSigs.R $SIGS_OUTPUTS/ 01_final_clonal_somatic_calls.tsv" 
+#mv $SIGS_OUTPUTS/01_combined_stacked_mutsig_plot.pdf $SIGS_OUTPUTS/01_combined_clonal_stacked_mutsig_plot.pdf
+#sbatch -c 2 --mem=32G --time=24:00:00 -p cgawad -o "$STD_ERR_OUT_DIR/%A_deconstructSigs_non_clonal.out" --wrap="Rscript $PIPELINE_DIR/deconstructSigs.R $SIGS_OUTPUTS/ 01_final_non_clonal_somatic_calls.tsv"  
+#mv $SIGS_OUTPUTS/01_combined_stacked_mutsig_plot.pdf $SIGS_OUTPUTS/01_combined_non_clonal_stacked_mutsig_plot.pdf
 
 ## use pdfunite now to merge the graphs
 
@@ -530,63 +533,21 @@ pdfunite $SIGS_OUTPUTS/mutsig_plot_stacked* $RESULTS_DIR/01_individual_stacked_s
 cp $SIGS_OUTPUTS/01_combined*_stacked_mutsig_plot.pdf $RESULTS_DIR/
 
 
-## attempt to get the filtered files for convenience, calculates the VAF column for you
-
-
-#awk rows that have filter AND filter AND filter
-#grep -v intronic, grep -v UTR5 etc.
-
-#idea is that original one shows it for all the cells, but this one filters so each row is only a thing that truly passed filters
-#basically did a bunch of the filtering for u but u prob want to look at the prefiltered one for most things
-
-# SNPS: 116=AD, 117=DP, 118=GQ
-#INDELS: 111=AD, 112=DP, 113=GQ
-
-
-awk 'BEGIN{FS=OFS="\t"} NR==1{$(NF+1)="VAF"} {print}' header > vaf_header_snp
-awk 'BEGIN{FS=OFS="\t"} NR==1{$(NF+1)="VAF"} {print}' indel_header > vaf_header_indel
-awk  'BEGIN{OFS="\t"} {if (split($111, a, ",") == 2 && $112 != 0) $118 = a[2] / $112; else $118 = "NaN"; if ($118 != "NaN") print $0}' 01_final_clonal_indel_calls.tsv > test.tsv
-
-# filter DP > 9, MQ > 58, AF_popmax < 0.1, VAF > 0.2
-
-awk  'BEGIN{OFS="\t"} {if (split($116, a, ",") == 2 && $117 != 0) $123 = a[2] / $117; else $123 = "NaN"; if ($123 != "NaN") print $0}' 01_final_clonal_somatic_snvs.tsv > vaf_added_snvs.tsv
-awk '$117 > 9 && $63 > 58 && $20 < 0.1 && $123 > 0.2' vaf_added_snvs.tsv > filtered_somatic_snvs
-
-# get rid of rows with intronic, UTR5, UTR3, intergenic, ncRNA_intronic
-## this means exonic, splicing, stopgain, ncRNA_exonic are included 
- grep -v intronic filtered_somatic_snvs > no_intronic_snvs
- grep -v UTR5 no_intronic_snvs > no_UTR5_snvs
- grep -v UTR3 no_UTR5_snvs > no_UTR3_snvs
- grep -v intergenic no_UTR3_snvs > no_intergenic_snvs
- grep -v ncRNA_intronic no_intergenic_snvs > no_ncRNA_intronic_snvs 
- grep -v upstream no_ncRNA_intronic_snvs > no_upstream_snvs
- grep -v downstream no_upstream_snvs > no_downstream_snvs 
- grep -v synonymous_SNV no_downstream_snvs > no_synonymous
-
+##get the functional mutations 
+grep -E "nonsyn|stop|splic" 01_final_clonal_somatic_snvs.tsv > functional_snvs
 
 #get the header
-head -n 1 vaf_header_snp > 01_filtered_clonal_somatic_snvs.tsv
-cat no_synonymous >> 01_filtered_clonal_somatic_snvs.tsv
+head -n 1 header > 01_functional_clonal_somatic_snvs.tsv
+cat functional_snvs >> 01_functional_clonal_somatic_snvs.tsv
 
-#do the same as above but for indels
 
-# filter DP > 9, MQ > 58, AF_popmax < 0.1
-awk  'BEGIN{OFS="\t"} {if (split($111, a, ",") == 2 && $112 != 0) $118 = a[2] / $112; else $118 = "NaN"; if ($118 != "NaN") print $0}' 01_final_clonal_indel_calls.tsv > vaf_added_indels.tsv
-awk '$112 > 9 && $62 > 58 && $20 < 0.1' vaf_added_indels.tsv > filtered_somatic_indels
+grep -E "insert|delet|frameshift|exonic" 01_final_clonal_indel_calls.tsv > functional_indels
+grep -v ncRNA functional_indels > functional_indels2
 
-# get rid of rows with intronic, UTR5, UTR3, intergenic, ncRNA_intronic
-## this means exonic, splicing, stopgain, ncRNA_exonic are included 
- grep -v intronic filtered_somatic_indels > no_intronic_indels
- grep -v UTR5 no_intronic_indels > no_UTR5_indels
- grep -v UTR3 no_UTR5_indels > no_UTR3_indels
- grep -v intergenic no_UTR3_indels > no_intergenic_indels
- grep -v ncRNA_intronic no_intergenic_indels > no_ncRNA_intronic_indels 
- grep -v upstream no_ncRNA_intronic_indels > no_upstream_indels
- grep -v downstream no_upstream_indels > no_downstream_indels 
- 
 #get the header
-head -n 1 vaf_header_indel > 01_filtered_clonal_somatic_indels.tsv
-cat no_downstream_indels >> 01_filtered_clonal_somatic_indels.tsv
+head -n 1 vaf_header_indel > 01_functional_clonal_somatic_indels.tsv
+cat functional_indels2 >> 01_functional_clonal_somatic_indels.tsv
+
 
 
 if [[ $EMAIL -eq 1 ]]; then
