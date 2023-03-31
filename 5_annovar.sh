@@ -498,9 +498,11 @@ I_TSV_NAME="All_indel_calls"
 
 sbatch -c 2 --mem=32G -p cgawad --time=24:00:00 -e $STD_ERR_OUT_DIR/%A_${TSV_NAME}_sigprofile_%x.err -o $STD_ERR_OUT_DIR/%A_${TSV_NAME}_sigprofile_%x.out ${SCRIPT_DIR}/Scan2_SigProfiler.sh --tsv 01_final_clonal_indel_calls.tsv --script_dir ${SCRIPT_DIR} --results_dir ${RESULTS_DIR} --project ${I_TSV_NAME}
 
-grep athogenic *merged_extract*.tsv > known_pathogenic.tsv
+
+grep athogenic *germline_merged_extract*.tsv > known_pathogenic.tsv
 #head -n1 *snp*final.tsv > header2
 cat header known_pathogenic.tsv > 01_germline_known_pathogenic.tsv
+
 
 ### run deconstructSigs for clonal and non-clonal snv calls, note if something errored in scan2 doing this u have to fix it here too
 
@@ -533,6 +535,7 @@ pdfunite $SIGS_OUTPUTS/mutsig_plot_stacked* $RESULTS_DIR/01_individual_stacked_s
 cp $SIGS_OUTPUTS/01_combined*_stacked_mutsig_plot.pdf $RESULTS_DIR/
 
 
+
 ##get the functional mutations 
 grep -E "nonsyn|stop|splic" 01_final_clonal_somatic_snvs.tsv > functional_snvs
 
@@ -540,13 +543,13 @@ grep -E "nonsyn|stop|splic" 01_final_clonal_somatic_snvs.tsv > functional_snvs
 head -n 1 header > 01_functional_clonal_somatic_snvs.tsv
 cat functional_snvs >> 01_functional_clonal_somatic_snvs.tsv
 
-
 grep -E "insert|delet|frameshift|exonic" 01_final_clonal_indel_calls.tsv > functional_indels
 grep -v ncRNA functional_indels > functional_indels2
 
 #get the header
 head -n 1 vaf_header_indel > 01_functional_clonal_somatic_indels.tsv
 cat functional_indels2 >> 01_functional_clonal_somatic_indels.tsv
+
 
 
 
