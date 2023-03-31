@@ -61,8 +61,8 @@ sigs.input <- mut.to.sigs.input(mut.ref = df.mut,
                                 bsg = BSgenome.Hsapiens.UCSC.hg38)
 
 
-## make histograms for each individually
-## THIS IS NOT WORKING AT ALL
+# make histograms for each individually
+# THIS IS NOT WORKING AT ALL
 #for (sample in unique(df.mut$SAMPLE)){
 #  print(sample)
 #  temp <- whichSignatures(tumor.ref = sigs.input,
@@ -87,7 +87,7 @@ sigs.input <- mut.to.sigs.input(mut.ref = df.mut,
 #  dev.off()
 #  
 #}
-
+#
 ##make the stacked bar plots for each indivdually
 
 for(sample in unique(df.mut$SAMPLE)) {

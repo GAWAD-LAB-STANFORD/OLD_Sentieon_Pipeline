@@ -161,6 +161,8 @@ echo "final directory is ${FINAL_DIR}"
 rm -rf $RESULTS_DIR/*output
 mkdir -p $FINAL_DIR
 
+
+chgrp oak_cgawad $RESULTS_DIR/*
 chmod g+rwx $RESULTS_DIR/*
 rsync -a $RESULTS_DIR/* $FINAL_DIR
 
