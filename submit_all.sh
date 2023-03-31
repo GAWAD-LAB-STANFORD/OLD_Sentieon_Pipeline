@@ -9,7 +9,11 @@
 
 #PIPELINE_DIR="$( cd "$( dirname "$0" )" && pwd )"
 
+
+##YOU HAVE TO CHANGE THIS FOR SENTIEON TO WORK WHEN MERIGING!!!! CHANGE LINE BELOW WHEN MERGING!!!
+#PIPELINE_DIR="/oak/stanford/groups/cgawad/Scripts/Test_Sentieon_Pipeline"
 PIPELINE_DIR="/oak/stanford/groups/cgawad/Scripts/Sentieon_Pipeline"
+
 HELP="\
 Purpose: \n\t\
     This pipeline is built to run Sentieon \n\n\
@@ -48,6 +52,8 @@ SKIP_QC=0
 ONLY_STEP=0
 TEST_SCAN2=0
 EMAIL=0
+SKIP_PANEL=1
+VERSION=1
 while [ "$1" != "" ]; do
     case $1 in
         -h | --help )           echo -e $HELP
@@ -178,6 +184,12 @@ while [ "$1" != "" ]; do
 				;;
 	--email ) 		EMAIL=1
 				;;
+	--skip_panel ) 		shift
+				SKIP_PANEL=$1
+				;;
+	--version ) 		shift
+				VERSION=$1
+				;;
     esac
     shift
 done
@@ -202,11 +214,14 @@ REF_FASTA="${REFERENCE_DIR}/GATK_Resource_Bundle_hg38/Homo_sapiens_assembly38.fa
 REF_GENOME="${REFERENCE_DIR}/GATK_Resource_Bundle_hg38/Homo_sapiens_assembly38_bedtools.genome"
 N25CHR_INTERVAL_LIST="${REFERENCE_DIR}/GATK_Resource_Bundle_hg38/Homo_sapiens_assembly38_n25chr.interval_list"
 N25CHR_BED="${REFERENCE_DIR}/GATK_Resource_Bundle_hg38/Homo_sapiens_assembly38_n25chr.bed"
+N22CHR_INTERVAL_LIST="/oak/stanford/groups/cgawad/Reference_Files/GATK_Resource_Bundle_hg38/Homo_sapiens_assembly38_n22chr_031723.interval_list"
+N22CHR_BED="/oak/stanford/groups/cgawad/Reference_Files/GATK_Resource_Bundle_hg38/Homo_sapiens_assembly38_n22chr.bed"
 DBSNP_VCF="${REFERENCE_DIR}/GATK_Resource_Bundle_hg38/Homo_sapiens_assembly38.dbsnp138.vcf.gz"
 WGS_SCATTERED_CALLINGS="${REFERENCE_DIR}/GATK_Resource_Bundle_hg38/wgs_calling_regions.hg38.interval_list"
 INTERVAL_STRING="chr1_chr2_chr3_chr4_chr5_chr6_chr7_chr8_chr9_chr10_chr11_chr12_chr13_chr14_chr15_chr16_chr17_chr18_chr19_chr20_chr21_chr22_chrX_chrY_chrM"
 SCATTERED_CALLING_DIR="${REFERENCE_DIR}/GATK_Resource_Bundle_hg38/scattered_calling_intervals"
 EXOME_TARGETS_BED="${REFERENCE_DIR}/GATK_Resource_Bundle_hg38/xgen-exome-research-panel-targets_grch38_3col.bed"
+EXOME_TARGETS_BED_VER2="${REFERENCE_DIR}/GATK_Resource_Bundle_hg38/xgen-exome-hyb-panel-v2-targets-hg38.bed"
 EXOME_INTERVAL_LIST="${REFERENCE_DIR}/GATK_Resource_Bundle_hg38/xgen-exome-research-panel-targets_grch38_5col.interval_list"
 INTERVAL_ARRAY=( $(echo $INTERVAL_STRING | sed 's/_/ /g') )
 ANNOVAR_GENOME_VERSION="hg38"
@@ -337,6 +352,10 @@ fi
 if [ $EMAIL -eq 1 ]; then
     OPTIONS+=( "--email" )
 fi
+if [ $SKIP_PANEL -eq 0 ]; then
+    OPTIONS+=( "--skip_panel 0" )
+fi
+
 
 if [ $STEP -eq 0 ] && [ -z $RUN_DIR ]; then
     STEP=1
@@ -347,10 +366,14 @@ if [ $TARGETED -eq 1 ]; then
         OPTIONS+=( "--exome" )
         TARGETS_BED=$EXOME_TARGETS_BED
         INTERVAL_LIST=$EXOME_INTERVAL_LIST
+	if [ $VERSION -eq 2 ]; then
+		TARGETS_BED=$EXOME_TARGETS_BED_VER2
+	fi
     else
         TARGETS_BED=$N25CHR_BED
         INTERVAL_LIST=$N25CHR_INTERVAL_LIST
     fi
+
 
 
 
@@ -364,6 +387,7 @@ fi
 
 #Output description of options used to pipeline status
 TEMP_PIPELINE_DIR="$( cd "$( dirname "$0" )" && pwd )"
+echo TEMP PIPELINE DIR IS ${TEMP_PIPELINE_DIR}
 PIPELINE_STATUS=${STD_ERR_OUT_DIR}/${PROJECT}_pipeline_status.txt
 cd $RESULTS_DIR
 if [ "$TEMP_PIPELINE_DIR" = "$PIPELINE_DIR" ]; then
@@ -423,10 +447,11 @@ if [ $STEP -le 1 ]; then
 			    R2_SUFFIX="_R2_001.fastq.gz"
 			fi
 		    fi
-		    SAMPLE_ARRAY=( $(find ${FASTQ_DIR} -maxdepth 1 -name "*${R1_SUFFIX}" -exec basename {} \;) ) 
+		    SAMPLE_ARRAY=( $(find ${FASTQ_DIR} -maxdepth 1 -name "*${R1_SUFFIX}" ! -name "Undetermined*" -exec basename {} \; | \
+					grep -v "Undetermined" | sed "s/${R1_SUFFIX}//") ) 
 
-
-		   SAMPLE_ARRAY=( $(find ${FASTQ_DIR} -maxdepth 1 -name "*${R1_SUFFIX}" -not -name "Undetermined*" -exec basename {} \; | \
+		#WHY ARE UNDETERMINED STILL SHOWING UP THIS MAKES NO SENSE
+		   SAMPLE_ARRAY=( $(find ${FASTQ_DIR} -maxdepth 1 -name "*${R1_SUFFIX}" ! -name "Undetermined*" -exec basename {} \; | \
 			grep -v "Undetermined" | sed "s/${R1_SUFFIX}//") )
 #		    if [ ${#SAMPLE_ARRAY[@]} -eq 0 ] && [ $STEP -le 1 ]; then
 #			echo "No fastq.gz files found in the fastq directory. Exiting with code 1"
@@ -472,11 +497,11 @@ if [ $STEP -le 1 ]; then
 
 	if [ $STEP -eq 1 ]; then
 	#Prep sample array for sentieon_BAM_construction.sh and setup to queue mutlipe paralell jobs into slurm for each sample    
-	    SAMPLE_ARRAY=( $(find ${FASTQ_DIR} -maxdepth 1 -name "*${R1_SUFFIX}" -not -name "Undetermined*" -exec basename {} \; | \
+	    SAMPLE_ARRAY=( $(find ${FASTQ_DIR} -maxdepth 1 -name "*${R1_SUFFIX}" ! -name "Undetermined*" -exec basename {} \; | \
                         grep -v "Undetermined" | sed "s/${R1_SUFFIX}//") )
 	    if [ -n ${ONLY_BAM} ]; then
 		#Set --only_bam if you want to skip other fastq files in the folder
-		SAMPLE_ARRAY=( $(find ${FASTQ_DIR} -maxdepth 1 -name "${SAMPLE_PREFIX}*${R1_SUFFIX}" -exec basename {} \;) )
+		SAMPLE_ARRAY=( $(find ${FASTQ_DIR} -maxdepth 1 -name "${SAMPLE_PREFIX}*${R1_SUFFIX}" ! -name "Undetermined*" -exec basename {} \; | grep -v "Undetermined" | sed "s/${R1_SUFFIX}//") )
 	    fi
 	    TEMP_SAMPLE_ARRAY=( ${SAMPLE_ARRAY[@]:$(($TEMP_ARRAY_START - 1)):$TEMP_ARRAY_INCREMENT} )
 	    echo "temp sample array is :"${TEMP_SAMPLE_ARRAY}
@@ -500,7 +525,7 @@ if [ $STEP -le 1 ]; then
 
 	    DEPENDENCIES+=( $(sbatch --parsable -e $STD_ERR_OUT_DIR/%A_%x.err -o $STD_ERR_OUT_DIR/%A_%x.out \
 		--array=1-${TEMP_JOB_COUNT} -p cgawad ${PIPELINE_DIR}/1_sentieon_BAM_construction.sh \
-		$RESULTS_DIR $SKIP_TRIMMOMATIC $SCRIPT_DIR $TOOLS_DIR $R1_SUFFIX $R2_SUFFIX $REF_FASTA $NUMBER_THREADS $TEMP_SAMPLES_STRING $FASTQ_DIR $DBSNP_VCF $PROJECT $SKIP_BAM $SKIP_QC $TARGETED $STD_ERR_OUT_DIR) )
+		$RESULTS_DIR $SKIP_TRIMMOMATIC $SCRIPT_DIR $TOOLS_DIR $R1_SUFFIX $R2_SUFFIX $REF_FASTA $NUMBER_THREADS $TEMP_SAMPLES_STRING $FASTQ_DIR $DBSNP_VCF $PROJECT $SKIP_BAM $SKIP_QC $TARGETED $STD_ERR_OUT_DIR $TARGETS_BED) )
 	    TEMP_ARRAY_START=$(($TEMP_ARRAY_START + $TEMP_ARRAY_INCREMENT))
 #honestly i don't understand the point of the code belo2
 #	    if [ $TEMP_ARRAY_START -le ${#SAMPLE_ARRAY[@]} ]; then
@@ -597,7 +622,7 @@ if [ $STEP -eq 2 ]; then
 		INTERVAL_LIST="${REFERENCE_DIR}/GATK_Resource_Bundle_hg38/xgen-exome-research-panel_targets_grch38_n22chr_noXYUns.interval_list"
 		TARGETS_BED="${REFERENCE_DIR}/GATK_Resource_Bundle_hg38/xgen-exome-research-panel-targets_grch38_3col_autosomes_SCAN2.bed"
 	fi
-	sbatch --time=7-00:00:00 --parsable -e $STD_ERR_OUT_DIR/%A_scan2_%x.err -o $STD_ERR_OUT_DIR/%A_scan2_%x.out ${PIPELINE_DIR}/2_scan2.sh --project $PROJECT --results_dir $RESULTS_DIR --genome_version $ANNOVAR_GENOME_VERSION --script_dir $SCRIPT_DIR --sample_prefix $SAMPLE_PREFIX --normal_path $NORMAL_PATH --sample_string $TEMP_SAMPLES_STRING --vcf_path $VCF_PATH --std_err_out $STD_ERR_OUT_DIR --normal_name $NORMAL_SAMPLE_NAME --cross_dir $CROSS_SAMPLE_DIR --pipeline_dir $PIPELINE_DIR --final_dir $FINAL_DIR --targeted $TARGETED --targets_bed $TARGETS_BED --interval_list $INTERVAL_LIST --annovar_dir $ANNOVAR_DIR --email $EMAIL
+	sbatch --time=7-00:00:00 --parsable -e $STD_ERR_OUT_DIR/%A_scan2_%x.err -o $STD_ERR_OUT_DIR/%A_scan2_%x.out ${PIPELINE_DIR}/2_scan2.sh --project $PROJECT --results_dir $RESULTS_DIR --genome_version $ANNOVAR_GENOME_VERSION --script_dir $SCRIPT_DIR --sample_prefix $SAMPLE_PREFIX --normal_path $NORMAL_PATH --sample_string $TEMP_SAMPLES_STRING --vcf_path $VCF_PATH --std_err_out $STD_ERR_OUT_DIR --normal_name $NORMAL_SAMPLE_NAME  --pipeline_dir $PIPELINE_DIR --final_dir $FINAL_DIR --targeted $TARGETED --targets_bed $TARGETS_BED --interval_list $INTERVAL_LIST --annovar_dir $ANNOVAR_DIR --email $EMAIL --skip_panel $SKIP_PANEL --cross_dir $CROSS_SAMPLE_DIR
  	#sbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) -J $PROJECT \
         #            -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
         #            ${PIPELINE_DIR}/submit_all.sh --step3 ${OPTIONS[@]} --array=1-${TEMP_JOB_COUNT}
@@ -800,7 +825,7 @@ if [ $STEP -eq 3 ]; then
         echo "dependencies are: ${DEPENDENCIES[*]}" 
         DEPENDENCIES+=( $(sbatch  --parsable -e $STD_ERR_OUT_DIR/%A_germline_variant_call.err -o $STD_ERR_OUT_DIR/%A_germline_variant_call.out \
         --array=1-${TEMP_JOB_COUNT} ${PIPELINE_DIR}/3_germline_variant_calling.sh  \
-        $RESULTS_DIR $REFERENCE_DIR $REF_FASTA $NUMBER_THREADS $TEMP_SAMPLES_STRING) )
+        $RESULTS_DIR $REFERENCE_DIR $REF_FASTA $NUMBER_THREADS $TEMP_SAMPLES_STRING $TARGETS_BED) )
 
         TEMP_ARRAY_START=$(($TEMP_ARRAY_START + $TEMP_ARRAY_INCREMENT))
 
@@ -815,7 +840,7 @@ if [ $STEP -eq 3 ]; then
 	echo "Sample prefix is: ${SAMPLE_PREFIX}"
 	echo "Normal sample name is ${NORMAL_SAMPLE_NAME}"
 	TEMP_ARRAY_INCREMENT=1000
-	SAMPLE_ARRAY=( $(find ${RESULTS_DIR} -maxdepth 1 -name "${SAMPLE_PREFIX}*.realigned_deduped_sorted.bam" -not -name "*${NORMAL_SAMPLE_NAME}*" -exec basename {} \;) )
+	SAMPLE_ARRAY=( $(find ${RESULTS_DIR} -maxdepth 1 -name "${SAMPLE_PREFIX}*.realigned_deduped_sorted.bam" ! -name "*${NORMAL_SAMPLE_NAME}*" -exec basename {} \;) )
 	JOB_COUNT=${#SAMPLE_ARRAY[@]} 
 	TEMP_ARRAY_START=1
 	TEMP_SAMPLE_ARRAY=( ${SAMPLE_ARRAY[@]:$(($TEMP_ARRAY_START - 1)):$TEMP_ARRAY_INCREMENT} )
@@ -830,7 +855,7 @@ if [ $STEP -eq 3 ]; then
 
 	DEPENDENCIES+=( $(sbatch --parsable -e $STD_ERR_OUT_DIR/%A_somatic_variant_call.err -o $STD_ERR_OUT_DIR/%A_somatic_variant_call.out \
 	--array=1-${TEMP_JOB_COUNT} ${PIPELINE_DIR}/3_somatic_variant_calling.sh  \
-	$RESULTS_DIR $REFERENCE_DIR $REF_FASTA $NUMBER_THREADS $NORMAL_SAMPLE_NAME $TEMP_SAMPLES_STRING $DBSNP_VCF $SAMPLE_PREFIX) )
+	$RESULTS_DIR $REFERENCE_DIR $REF_FASTA $NUMBER_THREADS $NORMAL_SAMPLE_NAME $TEMP_SAMPLES_STRING $DBSNP_VCF $TARGETS_BED) )
 
 	TEMP_ARRAY_START=$(($TEMP_ARRAY_START + $TEMP_ARRAY_INCREMENT))
 
@@ -870,8 +895,8 @@ if [ $STEP -eq 4 ]; then
 
 
 		DEPENDENCIES+=( $(sbatch --parsable  \
-		${PIPELINE_DIR}/4_joint_genotyping.sh \
-		$RESULTS_DIR $REFERENCE_DIR $REF_FASTA $NUMBER_THREADS $PROJECT $SAMPLE_PREFIX) )
+			${PIPELINE_DIR}/4_joint_genotyping.sh \
+			$RESULTS_DIR $REFERENCE_DIR $REF_FASTA $NUMBER_THREADS $PROJECT $TARGETS_BED) )
 	fi
  	    if [ $ONLY_STEP -eq 1 ]; then
                 echo "--only_step argument given, exiting"
@@ -889,7 +914,7 @@ fi
 if [ $STEP -eq 5 ]; then
 	echo "### Annotating Files ### - Start: $(date)" >> $PIPELINE_STATUS
 	TEMP_ARRAY_INCREMENT=1000
-	SAMPLE_ARRAY=( $(find ${RESULTS_DIR} -maxdepth 1 -name "*merged.vcf.gz" -not -name "*multianno*" -exec basename {} \;) )
+	SAMPLE_ARRAY=( $(find ${RESULTS_DIR} -maxdepth 1 -name "*merged.vcf.gz" ! -name "*multianno*" -exec basename {} \;) )
 	JOB_COUNT=${#SAMPLE_ARRAY[@]}
 	TEMP_ARRAY_START=1
 	TEMP_SAMPLE_ARRAY=( ${SAMPLE_ARRAY[@]:$(($TEMP_ARRAY_START - 1)):$TEMP_ARRAY_INCREMENT} )
@@ -944,7 +969,7 @@ if [ $STEP -eq 6 ]; then
 			${PIPELINE_DIR}/submit_all.sh --step7 ${OPTIONS[@]}
 
 fi
-###Todo - make this jsut run scan2 for each sample individually, it's too annoying to set scan2 up to accept multiple bams at once and i dont think it will be any faster
+
 
 
 

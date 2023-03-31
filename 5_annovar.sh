@@ -12,7 +12,7 @@ echo "### Annotating SNPs and Indels ###: $(date)"
 ml purge
 ml gsl/2.3
 ml java/1.8.0_131 perl/5.26.0 biology gatk/4.1.4.1 bedtools samtools/1.8 vcftools/0.1.15
-export R_LIBS="/home/groups/cgawad/R_libs"
+#export R_LIBS="/home/groups/cgawad/R_libs"
 ml python/3.6.1 system ghostscript/9.53.2
 ml math py-numpy/1.19.2_py36 py-pandas/1.0.3_py36
 export PATH=${PYTHON_LIBS}:$PATH
@@ -100,8 +100,8 @@ mkdir -p `pwd`/tmp10
             --max-gaussians 4 -R $REF_FASTA #--rscript-file "${SNP_PREFIX}.merged.snp.recal_plots.R"
 
 	 gatk --java-options "-XX:+UseParallelGC -XX:ParallelGCThreads=4 -Xmx16G -Xms16G -Djava.io.tmpdir=`pwd`/tmp8" VariantRecalibrator \
-            -V $VCF_FILE -O ${SNP_PREFIX}.merged.indel.recal \
-            --tranches-file ${SNP_PREFIX}.merged.indel.recal.tranches \
+            -V $VCF_FILE -O ${INDEL_PREFIX}.merged.indel.recal \
+            --tranches-file ${INDEL_PREFIX}.merged.indel.recal.tranches \
             --resource:mills,known=false,training=true,truth=true,prior=12.0 $MILLS_VCF \
             --resource:axiomPoly,known=false,training=true,truth=false,prior=10 $AXIOM_VCF \
             --resource:dbsnp,known=true,training=false,truth=false,prior=2.0 $DBSNP_VCF \
@@ -133,8 +133,8 @@ mkdir -p `pwd`/tmp10
             --max-gaussians 4 -R $REF_FASTA #--rscript-file "${SNP_PREFIX}.merged.snp.recal_plots.R"
 
         gatk --java-options "-XX:+UseParallelGC -XX:ParallelGCThreads=4 -Xmx16G -Xms16G -Djava.io.tmpdir=`pwd`/tmp8" VariantRecalibrator \
-            -V $VCF_FILE -O ${SNP_PREFIX}.merged.indel.recal \
-            --tranches-file ${SNP_PREFIX}.merged.indel.recal.tranches \
+            -V $VCF_FILE -O ${INDEL_PREFIX}.merged.indel.recal \
+            --tranches-file ${INDEL_PREFIX}.merged.indel.recal.tranches \
             --resource:mills,known=false,training=true,truth=true,prior=12.0 $MILLS_VCF \
             --resource:axiomPoly,known=false,training=true,truth=false,prior=10 $AXIOM_VCF \
             --resource:dbsnp,known=true,training=false,truth=false,prior=2.0 $DBSNP_VCF \
@@ -160,7 +160,7 @@ if [ -s ${PROJECT}.merged.indel.recal.tranches ]; then
       gatk --java-options "-XX:+UseParallelGC -XX:ParallelGCThreads=4 -Xmx16G -Xms16G -Djava.io.tmpdir=`pwd`/tmp9" ApplyVQSR \
         -R $REF_FASTA -V $VCF_FILE -O ${SNP_PREFIX}.merged.indel_vqsr.vcf.gz \
         --ts-filter-level $TRANCHE --tranches-file ${SNP_PREFIX}.merged.indel.recal.tranches \
-        --recal-file ${SNP_PREFIX}.merged.indel.recal -mode INDEL
+        --recal-file ${INDEL_PREFIX}.merged.indel.recal -mode INDEL
 
 else
 
@@ -215,12 +215,16 @@ INDEL_EXTRACT=${SNP_PREFIX}_extract_indel
 perl ${ANNOVAR_DIR}/table_annovar.pl ${SNP_EXTRACT}.vcf.gz -vcfinput -operation g,f,f,f,f,f,f \
     ${ANNOVAR_DIR}/humandb -buildver $ANNOVAR_GENOME_VERSION \
     -out ${SNP_EXTRACT} -nastring . -remove -otherinfo \
-    -protocol refGene,avsnp150,dbnsfp35c,clinvar_20190305,cosmic91_coding,cosmic91_noncoding,gnomad211_exome
+    -protocol refGene,avsnp150,dbnsfp35c,clinvar_20221231,cosmic91_coding,cosmic91_noncoding,gnomad211_exome
+
+
 
 perl ${ANNOVAR_DIR}/table_annovar.pl ${INDEL_EXTRACT}.vcf.gz -vcfinput -operation g,f,f,f,f,f,f \
     ${ANNOVAR_DIR}/humandb -buildver $ANNOVAR_GENOME_VERSION \
     -out ${INDEL_EXTRACT} -nastring . -remove -otherinfo \
-    -protocol refGene,avsnp150,dbnsfp35c,clinvar_20190305,cosmic91_coding,cosmic91_noncoding,gnomad211_exome
+    -protocol refGene,avsnp150,dbnsfp35c,clinvar_20221231,cosmic91_coding,cosmic91_noncoding,gnomad211_exome
+
+
 
 bgzip ${SNP_EXTRACT}.${ANNOVAR_GENOME_VERSION}_multianno.vcf
 
@@ -260,6 +264,7 @@ export PATH=${PYTHON_LIBS}:$PATH
 export PYTHONPATH=${PYTHON_LIBS_SITE_PACKAGES}:$PYTHONPATH
 
 ## this was a workaround to calculate the VAF we wanted in the old script, leaving it in for posterity but prob not exactly what you want now
+## now tho we'll want a way to calculate VAF probably right? currently this pipeline doesn't do that for you
 #python3 ${SCRIPT_DIR}/split_add_VAF.py \
 #    -i ${RESULTS_DIR}/${SNP_EXTRACT}.${ANNOVAR_GENOME_VERSION}_multianno.tsv \
 #    -o ${RESULTS_DIR}/${SNP_EXTRACT}.${ANNOVAR_GENOME_VERSION}_multianno.final.tsv
@@ -346,11 +351,14 @@ awk '$126>0.4 && $127>9' *_svc_merged_extract_snp.hg38_multianno.tsv | cut -f1-5
 ## pull Mutect calls out of GATK file
 grep -f candidates *_joint_germline_merged_extract_snp.hg38_multianno.tsv > all_variants.tsv
 
+head -n 1 *_joint_germline_merged_extract_snp.hg38_multianno.tsv > 01_all_somatic_snvs.tsv
+cat all_variants.tsv >> 01_all_somatic_snvs.tsv
+
 ## find sites with >1 sample called
-awk '$119 == "0/1" || $119 == "1/1"' all_variants.tsv | cut -f1-5 | sort | uniq -c | awk '$1>1' | cut -c9- | sort > multiple_cells
+awk '$119 == "0/1" || $119 == "1/1"' 01_all_variants.tsv | cut -f1-5 | sort | uniq -c | awk '$1>1' | cut -c9- | sort > multiple_cells
 
 ## pull out calls with >1 sample called
-grep -f multiple_cells all_variants.tsv > candidates.tsv
+grep -f multiple_cells 01_all_variants.tsv > candidates.tsv
 
 ## calculate allele frequency for each call
 awk '{gsub(",","\t",$116)}1' candidates.tsv | sed 's/ /\t/g' | awk '{gsub("0","0.000001",$117)}1' | sed 's/ /\t/g' | awk '$118=$117/($116+$117)' | sed 's/ /\t/g' | awk '$123 = $1"_"$2"_"$3"_"$4"_"$5' | sed 's/ /\t/g'  > all_variants_AF.tsv
@@ -366,30 +374,40 @@ grep -f final_sites *_joint_germline_merged_extract_snp.hg38_multianno.tsv | gre
 
 ## add back header
 head -n1 *_joint_germline_merged_extract_snp.hg38_multianno.tsv > header
-cat header final_clonal_somatic_calls_pre.tsv >  final_clonal_somatic_calls.tsv
+cat header final_clonal_somatic_calls_pre.tsv >  01_final_clonal_somatic_snvs.tsv
 
 
 ##### filter for final indel somatic calls
 ### Pull out sites from somatic file with 10 reads and AF>0.4
 awk '$126>0.4 && $127>9' *_svc_merged_extract_indel.hg38_multianno.tsv | cut -f1-5  | sort > indel_candidates
-#this only pulls snp's is that okay?
 ## pull Mutect calls out of GATK file
-grep -f candidates *_joint_germline_merged_extract_indel.hg38_multianno.tsv > all_indel_variants.tsv
+grep -f indel_candidates *_joint_germline_merged_extract_indel.hg38_multianno.tsv > all_indel_variants.tsv
+
+head -n 1 *_joint_germline_merged_extract_indel.hg38_multianno.tsv > 01_all_somatic_indels.tsv
+cat all_indel_variants.tsv >> 01_all_somatic_indels.tsv
+
 ## find sites with >1 sample called
-awk '$119 == "0/1" || $119 == "1/1"' all_indel_variants.tsv | cut -f1-5 | sort | uniq -c | awk '$1>1' | cut -c9- | sort > multiple_indel_cells
+awk '$114 == "0/1" || $114 == "1/1"' all_indel_variants.tsv | cut -f1-5 | sort | uniq -c | awk '$1>1' | cut -c9- | sort > multiple_indel_cells
 ## pull out calls with >1 sample called
+##DP FOR INDELS IS col 112, but for SNPs its 117, 
 grep -f multiple_indel_cells all_indel_variants.tsv > indel_candidates.tsv
-## calculate allele frequency for each call
-awk '{gsub(",","\t",$116)}1' indel_candidates.tsv | sed 's/ /\t/g' | awk '{gsub("0","0.000001",$117)}1' | sed 's/ /\t/g' | awk '$118=$117/($116+$117)' | sed 's/ /\t/g' | awk '$123 = $1"_"$2"_"$3"_"$4"_"$5' | sed 's/ /\t/g'  > all_indels_AF.tsv
+## calculate allele frequency for each call, 
+## SNPS: 116=AD, 117=DP, 118=GQ
+##INDELS: 111=AD, 112=DP, 113=GQ
+## awk '{gsub(",","\t",$116)}1' candidates.tsv | sed 's/ /\t/g' | awk '{gsub("0","0.000001",$117)}1' | sed 's/ /\t/g' | awk '$118=$117/($116+$117)' | sed 's/ /\t/g' | awk '$123 = $1"_"$2"_"$3"_"$4"_"$5' | sed 's/ /\t/g'  > all_variants_AF.tsv 
+awk '{gsub(",","\t",$111)}1' indel_candidates.tsv | sed 's/ /\t/g' | awk '{gsub("0","0.000001",$112)}1' | sed 's/ /\t/g' | awk '$113=$112/($111+$112)' | sed 's/ /\t/g' | awk '$118 = $1"_"$2"_"$3"_"$4"_"$5' | sed 's/ /\t/g'  > all_indels_AF.tsv
+
 ## calculate average allele frequency by location and base change
-awk '$120 == "0/1" || $120 == "1/1"' all_indels_AF.tsv | sed 's/ /\t/g' | awk '{seen[$123]+=$118; count[$123]++} END{for (x in seen)print x, seen[x]/count[x]}' | sed 's/ /\t/g' > clonal_indel_calls_pre.tsv
+awk '$115 == "0/1" || $115 == "1/1"' all_indels_AF.tsv | sed 's/ /\t/g' | awk '{seen[$118]+=$113; count[$118]++} END{for (x in seen)print x, seen[x]/count[x]}' | sed 's/ /\t/g' > clonal_indel_calls_pre.tsv
 ## keep calls with average AF > 0.4 in called cells
 awk '$2 > 0.4' clonal_indel_calls_pre.tsv | cut -f1 | sed 's/_/\t/g' > final_indel_sites
 ## pull out those sites and keep GATK pass
-grep -f final_indel_sites *_joint_germline_merged_extract_indel.hg38_multianno.tsv | grep PASS > final_clonal_indel_calls_pre.tsv
+## There's no PASS in the file? did VQSR not get performed on it?
+#grep -f final_indel_sites *_joint_germline_merged_extract_indel.hg38_multianno.tsv | grep PASS > final_clonal_indel_calls_pre.tsv
+grep -f final_indel_sites *_joint_germline_merged_extract_indel.hg38_multianno.tsv > final_clonal_indel_calls_pre.tsv
 ## add back header
 head -n1 *_joint_germline_merged_extract_indel.hg38_multianno.tsv > indel_header
-cat indel_header final_clonal_indel_calls_pre.tsv >  final_clonal_indel_calls.tsv
+cat indel_header final_clonal_indel_calls_pre.tsv >  01_final_clonal_indel_calls.tsv
 
 
 cat final_clonal_* > 01_final_clonal_snp_indel_calls.tsv
@@ -398,10 +416,15 @@ C_TSV_NAME="All_somatic_calls"
 
 sbatch -c 2 --mem=32G -p cgawad --time=24:00:00 -e $STD_ERR_OUT_DIR/%A_${TSV_NAME}_sigprofile_%x.err -o $STD_ERR_OUT_DIR/%A_${TSV_NAME}_sigprofile_%x.out ${SCRIPT_DIR}/Scan2_SigProfiler.sh --tsv 01_final_clonal_somatic_calls.tsv --script_dir ${SCRIPT_DIR} --results_dir ${RESULTS_DIR} --project ${C_TSV_NAME}
 
-## generate a non clonal calls file
-awk '$119 == "0/1" || $119 == "1/1"' all_variants.tsv | cut -f1-5 | sort | uniq -c | awk '$1=1' | cut -c9- | sort > one_cell
+awk '$126>0.4 && $127>9' *_svc_merged_extract_snp.hg38_multianno.tsv | cut -f1-5  | sort > nc_candidates
 
-grep -f one_cell all_variants.tsv > non_clonal_candidates.tsv
+#wait why do we need this step?
+grep -f nc_candidates *_joint_germline_merged_extract_snp.hg38_multianno.tsv > all_nc_variants.tsv
+
+## generate a non clonal calls file
+awk '$119 == "0/1" || $119 == "1/1"' all_nc_variants.tsv | cut -f1-5 | sort | uniq -c | awk '$1==1' | cut -c9- | sort > one_cell
+
+grep -f one_cell all_nc_variants.tsv > non_clonal_candidates.tsv
 
 ## calculate allele frequency for each call
 awk '{gsub(",","\t",$116)}1' non_clonal_candidates.tsv | sed 's/ /\t/g' | awk '{gsub("0","0.000001",$117)}1' | sed 's/ /\t/g' | awk '$118=$117/($116+$117)' | sed 's/ /\t/g' | awk '$123 = $1"_"$2"_"$3"_"$4"_"$5' | sed 's/ /\t/g'  > nc_all_variants_AF.tsv
@@ -417,7 +440,7 @@ grep -f nc_final_sites *_joint_germline_merged_extract_snp.hg38_multianno.tsv | 
 
 ## add back header
 head -n1 *_joint_germline_merged_extract_snp.hg38_multianno.tsv > header
-cat header final_clonal_somatic_calls_pre.tsv >  01_final_non_clonal_somatic_calls.tsv
+cat header final_non_clonal_somatic_calls_pre.tsv >  01_final_non_clonal_somatic_calls.tsv
 
 
 NC_TSV_NAME="non_clonal_calls"
@@ -426,12 +449,19 @@ sbatch -c 2 --mem=32G -p cgawad --time=24:00:00 -e $STD_ERR_OUT_DIR/%A_${TSV_NAM
 
 
 ## generate a file with all MUTECT calls but quality filtered such that user can look at and compare potential germline calls
-
+'
 ##currently this awk doesn't work and produces an empty tsv 2/14/2023
 #awk '$62 > 40' *_joint_germline_merged_extract_snp.hg38_multianno.tsv > temp_mq40.tsv
 #awk '$33 > 0' temp_mq40.tsv > 01_all_mutect_germline_included.tsv
 
 mv all_variants.tsv 01_all_variants.tsv
+
+## this file is very big but creates a conveniently named germline file with all mutation calls for the user to look through, might have a
+## header missmatch problem tho
+
+cat indel_header > 01_all_germline_snp_indel.tsv 
+cat *_joint_germline_merged_extract_*.hg38_multianno.tsv >> 01_all_germline_snp_indel.tsv
+
 
 ####### filter for clonal indels
 
@@ -468,9 +498,15 @@ I_TSV_NAME="All_indel_calls"
 
 sbatch -c 2 --mem=32G -p cgawad --time=24:00:00 -e $STD_ERR_OUT_DIR/%A_${TSV_NAME}_sigprofile_%x.err -o $STD_ERR_OUT_DIR/%A_${TSV_NAME}_sigprofile_%x.out ${SCRIPT_DIR}/Scan2_SigProfiler.sh --tsv 01_final_clonal_indel_calls.tsv --script_dir ${SCRIPT_DIR} --results_dir ${RESULTS_DIR} --project ${I_TSV_NAME}
 
-grep athogenic *final.tsv > known_pathogenic.tsv
-head -n1 *snp*final.tsv > header2
-cat header2 known_pathogenic.tsv > 01_germline_known_pathogenic.tsv
+grep athogenic *germline_merged_extract*.tsv > known_pathogenic.tsv
+#head -n1 *snp*final.tsv > header2
+cat header known_pathogenic.tsv > 01_germline_known_pathogenic.tsv
+
+grep athogenic *germline_merged_extract_snp*.tsv > snp_known_pathogenic.tsv
+cat header snp_known_pathogenic.tsv > 01_snp_germline_known_pathogenic.tsv
+
+grep athogenic *germline_merged_extract_indel*.tsv > indel_known_pathogenic.tsv
+cat indel_header indel_known_pathogenic.tsv > 01_indel_germline_known_pathogenic.tsv
 
 ### run deconstructSigs for clonal and non-clonal snv calls, note if something errored in scan2 doing this u have to fix it here too
 
@@ -480,16 +516,19 @@ source /home/groups/cgawad/miniconda3/etc/profile.d/conda.sh
 
 conda deactivate
 
-conda activate scan2_sigs #<- use a conda env that is copied from update_scan2 and add the packages needed for deconstructsigs
-
+conda activate /home/groups/cgawad/miniconda3/envs/scan2_sigs 
 
 SIGS_OUTPUTS=$RESULTS_DIR/deconstructSigsOutputs
 mkdir -p $SIGS_OUTPUTS
 
-Rscript deconstructSigs.R 01_final_clonal_somatic_calls.tsv $SIGS_OUTPUTS
-mv $SIGS_OUTPUTS/01_combined_stacked_mutsig_plot.pdf $SIGS_OUTPUTS/01_combined_clonal_stacked_mutsig_plot.pdf
-Rscript deconstructSigs.R 01_final_non_clonal_somatic_calls.tsv $SIGS_OUTPUTS 
-mv $SIGS_OUTPUTS/01_combined_stacked_mutsig_plot.pdf $SIGS_OUTPUTS/01_combined_non_clonal_stacked_mutsig_plot.pdf
+
+Rscript --verbose $PIPELINE_DIR/deconstructSigs.R $SIGS_OUTPUTS/ $RESULTS_DIR/01_final_clonal_somatic_calls.tsv > $STD_ERR_OUT_DIR/deconstructSigs_clonal.Rout 2>&1
+Rscript --verbose $PIPELINE_DIR/deconstructSigs.R $SIGS_OUTPUTS/ $RESULTS_DIR/01_final_non_clonal_somatic_calls.tsv > $STD_ERR_OUT_DIR/deconstructSigs_nc.Rout 2>&1
+
+#sbatch -c 2 --mem=32G --time=24:00:00 -p cgawad -o "$STD_ERR_OUT_DIR/%A_deconstructSigs_clonal.out" --wrap="Rscript $PIPELINE_DIR/deconstructSigs.R $SIGS_OUTPUTS/ 01_final_clonal_somatic_calls.tsv" 
+#mv $SIGS_OUTPUTS/01_combined_stacked_mutsig_plot.pdf $SIGS_OUTPUTS/01_combined_clonal_stacked_mutsig_plot.pdf
+#sbatch -c 2 --mem=32G --time=24:00:00 -p cgawad -o "$STD_ERR_OUT_DIR/%A_deconstructSigs_non_clonal.out" --wrap="Rscript $PIPELINE_DIR/deconstructSigs.R $SIGS_OUTPUTS/ 01_final_non_clonal_somatic_calls.tsv"  
+#mv $SIGS_OUTPUTS/01_combined_stacked_mutsig_plot.pdf $SIGS_OUTPUTS/01_combined_non_clonal_stacked_mutsig_plot.pdf
 
 ## use pdfunite now to merge the graphs
 
@@ -498,6 +537,23 @@ ml system poppler/0.47.0
 pdfunite $SIGS_OUTPUTS/mutsig_plot_bar* $RESULTS_DIR/01_individual_bar_signatures.pdf
 pdfunite $SIGS_OUTPUTS/mutsig_plot_stacked* $RESULTS_DIR/01_individual_stacked_signatures.pdf
 cp $SIGS_OUTPUTS/01_combined*_stacked_mutsig_plot.pdf $RESULTS_DIR/
+
+
+##get the functional mutations 
+grep -E "nonsyn|stop|splic" 01_final_clonal_somatic_snvs.tsv > functional_snvs
+
+#get the header
+head -n 1 header > 01_functional_clonal_somatic_snvs.tsv
+cat functional_snvs >> 01_functional_clonal_somatic_snvs.tsv
+
+
+grep -E "insert|delet|frameshift|exonic" 01_final_clonal_indel_calls.tsv > functional_indels
+grep -v ncRNA functional_indels > functional_indels2
+
+#get the header
+head -n 1 indel_header > 01_functional_clonal_somatic_indels.tsv
+cat functional_indels2 >> 01_functional_clonal_somatic_indels.tsv
+
 
 
 if [[ $EMAIL -eq 1 ]]; then
