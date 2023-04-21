@@ -654,6 +654,8 @@ if [ $STEP -eq 3 ]; then
 		${PIPELINE_DIR}/2_summarize_metrics.sh $RESULTS_DIR $SCRIPT_DIR $PROJECT $TARGETED $CELL_BARCODES $UMI_PATTERN $RUN_DIR $SAMPLE_SHEET) )
 	echo "dependencies are ${DEPENDENCIES[@]}"
 
+
+
 #	sbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) -J $PROJECT \
 #                    -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
 #                    ${PIPELINE_DIR}/submit_all.sh --step3 ${OPTIONS[@]}

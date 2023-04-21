@@ -303,7 +303,7 @@ SNP_EXTRACT=${SNP_PREFIX}_extract_snp
     INDEL_EXTRACT=${SNP_PREFIX}_extract_indel
 
 sed -i "s/#CHROM/CHROM/" ${SNP_EXTRACT}.${ANNOVAR_GENOME_VERSION}_multianno.tsv
-
+sed -i "s/#CHROM/CHROM/" ${INDEL_EXTRACT}.${ANNOVAR_GENOME_VERSION}_multianno.tsv
 #PROJECT="EEG_project"
 
 
@@ -414,7 +414,7 @@ cat final_clonal_* > 01_final_clonal_snp_indel_calls.tsv
 
 C_TSV_NAME="All_somatic_calls"
 
-sbatch -c 2 --mem=32G -p cgawad --time=24:00:00 -e $STD_ERR_OUT_DIR/%A_${TSV_NAME}_sigprofile_%x.err -o $STD_ERR_OUT_DIR/%A_${TSV_NAME}_sigprofile_%x.out ${SCRIPT_DIR}/Scan2_SigProfiler.sh --tsv 01_final_clonal_somatic_calls.tsv --script_dir ${SCRIPT_DIR} --results_dir ${RESULTS_DIR} --project ${C_TSV_NAME}
+sbatch -c 2 --mem=32G -p cgawad --time=24:00:00 -e $STD_ERR_OUT_DIR/%A_${TSV_NAME}_sigprofile_%x.err -o $STD_ERR_OUT_DIR/%A_${TSV_NAME}_sigprofile_%x.out ${SCRIPT_DIR}/Scan2_SigProfiler.sh --tsv 01_final_clonal_somatic_snvs.tsv --script_dir ${SCRIPT_DIR} --results_dir ${RESULTS_DIR} --project ${C_TSV_NAME}
 
 awk '$126>0.4 && $127>9' *_svc_merged_extract_snp.hg38_multianno.tsv | cut -f1-5  | sort > nc_candidates
 
@@ -440,16 +440,15 @@ grep -f nc_final_sites *_joint_germline_merged_extract_snp.hg38_multianno.tsv | 
 
 ## add back header
 head -n1 *_joint_germline_merged_extract_snp.hg38_multianno.tsv > header
-cat header final_non_clonal_somatic_calls_pre.tsv >  01_final_non_clonal_somatic_calls.tsv
+cat header final_non_clonal_somatic_calls_pre.tsv >  01_final_non_clonal_somatic_snvs.tsv
 
 
 NC_TSV_NAME="non_clonal_calls"
 
-sbatch -c 2 --mem=32G -p cgawad --time=24:00:00 -e $STD_ERR_OUT_DIR/%A_${TSV_NAME}_sigprofile_%x.err -o $STD_ERR_OUT_DIR/%A_${TSV_NAME}_sigprofile_%x.out ${SCRIPT_DIR}/Scan2_SigProfiler.sh --tsv 01_final_non_clonal_somatic_calls.tsv --script_dir ${SCRIPT_DIR} --results_dir ${RESULTS_DIR} --project ${NC_TSV_NAME}
+sbatch -c 2 --mem=32G -p cgawad --time=24:00:00 -e $STD_ERR_OUT_DIR/%A_${TSV_NAME}_sigprofile_%x.err -o $STD_ERR_OUT_DIR/%A_${TSV_NAME}_sigprofile_%x.out ${SCRIPT_DIR}/Scan2_SigProfiler.sh --tsv 01_final_non_clonal_somatic_snvs.tsv --script_dir ${SCRIPT_DIR} --results_dir ${RESULTS_DIR} --project ${NC_TSV_NAME}
 
 
 ## generate a file with all MUTECT calls but quality filtered such that user can look at and compare potential germline calls
-'
 ##currently this awk doesn't work and produces an empty tsv 2/14/2023
 #awk '$62 > 40' *_joint_germline_merged_extract_snp.hg38_multianno.tsv > temp_mq40.tsv
 #awk '$33 > 0' temp_mq40.tsv > 01_all_mutect_germline_included.tsv
@@ -521,9 +520,14 @@ conda activate /home/groups/cgawad/miniconda3/envs/scan2_sigs
 SIGS_OUTPUTS=$RESULTS_DIR/deconstructSigsOutputs
 mkdir -p $SIGS_OUTPUTS
 
+echo making the directories
+NON_CLONAL_DS=$SIGS_OUTPUTS/non_clonal_deconstructSigs
+CLONAL_DS=$SIGS_OUTPUTS/clonal_deconstructSigs
+mkdir -p $NON_CLONAL_DS 
+mkdir -p $CLONAL_DS
 
-Rscript --verbose $PIPELINE_DIR/deconstructSigs.R $SIGS_OUTPUTS/ $RESULTS_DIR/01_final_clonal_somatic_calls.tsv > $STD_ERR_OUT_DIR/deconstructSigs_clonal.Rout 2>&1
-Rscript --verbose $PIPELINE_DIR/deconstructSigs.R $SIGS_OUTPUTS/ $RESULTS_DIR/01_final_non_clonal_somatic_calls.tsv > $STD_ERR_OUT_DIR/deconstructSigs_nc.Rout 2>&1
+Rscript --verbose $PIPELINE_DIR/deconstructSigs.R $CLONAL_DS/ $RESULTS_DIR/01_final_clonal_somatic_snvs.tsv > $STD_ERR_OUT_DIR/deconstructSigs_clonal.Rout 2>&1
+Rscript --verbose $PIPELINE_DIR/deconstructSigs.R $NON_CLONAL_DS/ $RESULTS_DIR/01_final_non_clonal_somatic_snvs.tsv > $STD_ERR_OUT_DIR/deconstructSigs_nc.Rout 2>&1
 
 #sbatch -c 2 --mem=32G --time=24:00:00 -p cgawad -o "$STD_ERR_OUT_DIR/%A_deconstructSigs_clonal.out" --wrap="Rscript $PIPELINE_DIR/deconstructSigs.R $SIGS_OUTPUTS/ 01_final_clonal_somatic_calls.tsv" 
 #mv $SIGS_OUTPUTS/01_combined_stacked_mutsig_plot.pdf $SIGS_OUTPUTS/01_combined_clonal_stacked_mutsig_plot.pdf
@@ -532,12 +536,15 @@ Rscript --verbose $PIPELINE_DIR/deconstructSigs.R $SIGS_OUTPUTS/ $RESULTS_DIR/01
 
 ## use pdfunite now to merge the graphs
 
+echo pdf uniting
 ml system poppler/0.47.0
 
-pdfunite $SIGS_OUTPUTS/mutsig_plot_bar* $RESULTS_DIR/01_individual_bar_signatures.pdf
-pdfunite $SIGS_OUTPUTS/mutsig_plot_stacked* $RESULTS_DIR/01_individual_stacked_signatures.pdf
-cp $SIGS_OUTPUTS/01_combined*_stacked_mutsig_plot.pdf $RESULTS_DIR/
+#pdfunite $SIGS_OUTPUTS/mutsig_plot_bar* $RESULTS_DIR/01_individual_bar_signatures.pdf
+pdfunite $CLONAL_DS/mutsig_plot_stacked* $RESULTS_DIR/01_clonal_individual_stacked_signatures.pdf
+cp $CLONAL_DS/01_combined*_stacked_mutsig_plot.pdf $RESULTS_DIR/01_clonal_combined_stacked_mutsig_plot.pdf
 
+pdfunite $NON_CLONAL_DS/mutsig_plot_stacked* $RESULTS_DIR/01_non_clonal_individual_stacked_signatures.pdf
+cp $NON_CLONAL_DS/01_combined*_stacked_mutsig_plot.pdf $RESULTS_DIR/01_non_clonal_combined_stacked_mutsig_plot.pdf
 
 ##get the functional mutations 
 grep -E "nonsyn|stop|splic" 01_final_clonal_somatic_snvs.tsv > functional_snvs
@@ -555,6 +562,15 @@ head -n 1 indel_header > 01_functional_clonal_somatic_indels.tsv
 cat functional_indels2 >> 01_functional_clonal_somatic_indels.tsv
 
 
+Rscript --verbose $PIPELINE_DIR/post_pipeline_heatmap.R --project snv_indel --directory $RESULTS_DIR --snv_filename 01_final_clonal_somatic_snvs.tsv --indel_filename 01_final_clonal_indel_calls.tsv > $STD_ERR_OUT_DIR/post_pipeline_heatmaps.Rout 2>&1
+
+
+## this way of doing things is deprecated
+#mkdir -p 01_final_outputs
+#rsync -a ${RESULTS_DIR}/01* 01_final_outputs/
+#
+##PLEASE JUST PUT IT IN THE FOLDER WHY DOES THE PDF RANDOMLY GET DELTED WTF
+#rsync -a *vaf_heatmap.pdf 01_final_outputs/
 
 if [[ $EMAIL -eq 1 ]]; then
                 # Email the user when the job is started if --email flag was set in submit_all

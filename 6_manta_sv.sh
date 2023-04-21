@@ -118,7 +118,7 @@ mkdir SigProfiler_Germline_PDFs
 find *_SigProfiler_Results -name '*pdf' -exec mv -t `pwd`/SigProfiler_Germline_PDFs {} +
 pdfunite ./SigProfiler_Germline_PDFs/*.pdf ./SigProfiler_Germline_PDFs/01_Combined_Germline_Sigprofiler.pdf
 
-find ./ -maxdepth 1 \( -name "*.pdf" ! -name "01_Com*" \) -exec mv {} `pwd`/*Multiple_Metric_Files \;
+find ./ -maxdepth 1 \( -name "*.pdf" ! -name "01_Com*" ! -name "*indel*" ! -name "*snv*" ! -name "*onal*"  \) -exec mv {} `pwd`/*Multiple_Metric_Files \;
 pdfunite `pwd`/*Multiple_Metric_Files/*.pdf `pwd`/01_Combined_Metric_Plots.pdf
 
 mv ./SigProfiler_Germline_PDFs/01_Combined_Germline_Sigprofiler.pdf `pwd`
@@ -152,6 +152,7 @@ cut -f4,5,115,119 01_final_clonal_somatic_calls.tsv | grep -E '0/1|1\|1|1/1|0\|1
 #mv all_variants* mutation_calls/
 #mv *calls_pre* mutation_calls/
 
+rm ${RESULTS_DIR}/01* 
 
 
 rm -rf $RESULTS_DIR/tmp*

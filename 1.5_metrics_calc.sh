@@ -172,19 +172,25 @@ EXOME_INTERVAL_LIST="${REFERENCE_DIR}/GATK_Resource_Bundle_hg38/xgen-exome-resea
 		echo "PreSeq for 5M done"
 	    fi
 	else
-	    echo "WES Bam is less than 5 million reads, cannot downsample"
+	    echo "Either a WGS BAM or WES Bam is less than 5 million reads, cannot downsample"
 	fi
 
 	echo "preseq stuff: $(date)"
 	if [ $TOTAL_READS -le 5000000 ]; then
-	    samtools view -b -L $N25CHR_BED ${RECALIBRATED_BAM} > ${SAMPLE}.bqsr.marked.n25chr.bam
-	    $PRESEQ_TOOL_DIR/bam2mr -o ${SAMPLE}.bqsr.mr ${RECALIBRATED_BAM}
-	    $PRESEQ_TOOL_DIR/preseq gc_extrap -o ${SAMPLE}.gc_extrap.future_coverage.tsv ${SAMPLE}.bqsr.mr
-	    rm ${SAMPLE}.bqsr.mr
+	    ml gsl/2.3
+        ml biology bedtools/2.30.0
+        samtools view -b -L $N25CHR_BED ${RECALIBRATED_BAM} > ${SAMPLE}.bqsr.marked.n25chr.bam
+        #preseq is not working WITH THEIR OWN bam2mr TOOL! Using bed file as input for now, will ask Yakun if this
+        #breaks everything
+        #$PRESEQ_TOOL_DIR/bam2mr -o ${SAMPLE}.bqsr.mr ${RECALIBRATED_BAM}
+	    #$PRESEQ_TOOL_DIR/bam2mr -L 10000 -o ${SAMPLE}.bqsr.mr ${SAMPLE}.bqsr.marked.n25chr.bam
+        bedtools bamtobed -i ${SAMPLE}.bqsr.marked.n25chr.bam > ${SAMPLE}.bed 
+        $PRESEQ_TOOL_DIR/preseq gc_extrap -o ${SAMPLE}.gc_extrap.future_coverage.tsv ${SAMPLE}.bed
 	    if [ ! -f ${SAMPLE}.gc_extrap.future_coverage.tsv ]; then
-		echo "PreSeq encountered a problem and did not complete"
-	    else
-		echo "PreSeq done"
+		    echo "PreSeq encountered a problem and did not complete"
+	    else	
+	        rm ${SAMPLE}.bqsr.mr
+            echo "PreSeq done"
 	    fi
 	else
 	    echo "BAM is larger than 5M reads. Will not compute PreSeq"
@@ -249,7 +255,7 @@ if [ $TOTAL_READS -ge 500000000 ] && [ $TARGETED -eq 0]; then
 	echo "CollectOxoGMetrics done"
 
 	
-/
+
 	if [ $TARGETED -eq 1 ]; then
 	    if [ -f ${SAMPLE}${BAM_5M_SUFFIX} ]; then
 		echo -e "chr\tstart\tend\tcovered_features\tcovered_bases\tbed_length\tbreadth_coverage_fraction" > ${SAMPLE}.targeted_5M_read_coverage.tsv

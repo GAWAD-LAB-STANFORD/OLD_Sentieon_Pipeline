@@ -75,6 +75,7 @@ cd $GINKGO_DIR
 > ${FULL_WORK_DIR}/list
 for SAMPLE in ${SAMPLE_ARRAY[@]}; do
     echo "Preparing $SAMPLE"
+    ml biology bedtools
     bedtools bamtobed -i ${BAM_DIR}/${SAMPLE}${BAM_SUFFIX} > ${FULL_WORK_DIR}/${SAMPLE}.bed
     gzip ${FULL_WORK_DIR}/${SAMPLE}.bed
     echo "${SAMPLE}.bed.gz" >> ${FULL_WORK_DIR}/list

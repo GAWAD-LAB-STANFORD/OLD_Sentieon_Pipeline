@@ -19,6 +19,10 @@ SAMPLE_SHEET=$8
 
 cd $RESULTS_DIR
 
+echo project is ${PROJECT} 
+
+pwd
+
 ml java/11.0.11 R/4.2.0 biology samtools/1.8
 export R_LIBS="/home/groups/cgawad/R_LIBS"
 
@@ -140,13 +144,13 @@ if [ ${#DOWN_SAMPLE_COV_FILENAMES[@]} -ne 0 ]; then
     Rscript ${SCRIPT_DIR}/graph_preseq.R ${PROJECT}.merged_preseq_future_coverage_5M.tsv $PROJECT "5M_reads"
 fi
 
-#PRESEQ_FILENAMES=( $(ls *.gc_extrap.future_coverage.tsv) )
-#head -n 1 ${PRESEQ_FILENAMES[0]} | sed "s/^/SAMPLE\t/" > ${PROJECT}.merged_preseq_future_coverage.tsv
+PRESEQ_FILENAMES=( $(ls *.gc_extrap.future_coverage.tsv) )
+head -n 1 ${PRESEQ_FILENAMES[0]} | sed "s/^/SAMPLE\t/" > ${PROJECT}.merged_preseq_future_coverage.tsv
 #for i in ${PRESEQ_FILENAMES[@]}; do
 #    SAMPLE=$(echo $i | sed "s/.gc_extrap.future_coverage.tsv//")
 #    tail -n +2 $i | sed "s/^/${SAMPLE}\t/" >> ${PROJECT}.merged_preseq_future_coverage.tsv
 #done
-ls *gc_extrap.future_coverage.tsv | parallel "grep 999900000000.0 {} | sed 's/^/{}\t/g'" | sed 's/.gc_extrap.future_coverage.tsv//g' > ${PROJECT}.merged_preseq_future_coverage.tsv
+ls *gc_extrap.future_coverage.tsv | parallel "grep 999900000000.0 {} | sed 's/^/{}\t/g'" | sed 's/.gc_extrap.future_coverage.tsv//g' >> ${PROJECT}.merged_preseq_future_coverage.tsv
 echo "Merged preseq future coverage"
 Rscript ${SCRIPT_DIR}/graph_preseq.R ${PROJECT}.merged_preseq_future_coverage.tsv $PROJECT
 
