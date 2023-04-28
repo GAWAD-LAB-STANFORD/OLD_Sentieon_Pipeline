@@ -71,7 +71,7 @@ addColumns <- function(df) {
   print('genotype column created')
   df$'VAF' <- as.numeric(df$'AD_alt')/as.numeric(df$'DP.1')
   print('VAF column created')
-  df <- df %>% filter(MQ > 58)
+  df <- df %>% filter(MQ > 59)
   print('filtered mq')
   if (exome){
     df <- df %>% subset(!(Func.refGene %in% c('intronic')))
@@ -118,17 +118,27 @@ savePDF <- function(fn, mat, directory){
 
 ### Format the clonal indel file ###
 
+create_is_mutated_column <- function(df) {
+  df <- df %>%
+      mutate(is_mutated = ifelse(df$DP.1 > 4 & df$AD_alt > 1, 1, 0))
+        return(df)
+        }
+
+
 
 ### Use pheatmap to graph VAFs of both togehter ###
 ## testing stuff ##
 snv_df <- readTable(directory, snvs)
 indel_df <- readTable(directory, indels)
-test <- addColumns(snv_df)
-test2 <- addColumns(indel_df)
-mat <- makeMatrix(test, 'SAMPLE_long', 'genotype', 'VAF')
-mat2 <- makeMatrix(test2, 'SAMPLE_long', 'genotype', 'VAF')
+snv_df_updated <- addColumns(snv_df)
+indel_df_updated <- addColumns(indel_df)
+snv_premat_df <- create_is_mutated_column(snv_df_updated)
+indel_premat_df <- create_is_mutated_column(indel_df_updated)
+mat <- makeMatrix(snv_premat_df, 'SAMPLE_long', 'genotype', 'is_mutated')
+mat2 <- makeMatrix(indel_premat_df, 'SAMPLE_long', 'genotype', 'is_mutated')
 test_merged <- mergeMatrix(mat, mat2)
-print(test_merged)
+library(grid)
+
 #savePDF(paste0('01_',project, '_vaf_heatmap.pdf'), test_merged, directory)
 
 
@@ -142,21 +152,33 @@ library(RColorBrewer)
 
 library(circlize)
 
-col_fun = colorRamp2(c(0,0.5, 1), c("#f4a582", "#d6604d", "#b2182b"))
+col_fun = structure(c("#978f8f", "#b2182b"), names = c(0,1))
+
+test_merged <- as.matrix(apply(test_merged, 1:2, as.numeric))
+
+library(vegan)
+data.dist <- vegdist(test_merged, method = "jaccard")
+row.clus <- hclust(data.dist, "ward.D")
+data.dist.g <- vegdist(t(test_merged), method = "jaccard")
+col.clus <- hclust(data.dist.g, "ward")
 
 pdf(file=paste0(directory, "/01_",project, "_vaf_heatmap.pdf"), height = 8, width = 12)
 
-hm <- ComplexHeatmap::Heatmap(test_merged, col = col_fun, width = ncol(mat)*unit(9, "mm"), 
-    height = nrow(mat)*unit(3, "mm"), name='VAF', column_names_gp = grid::gpar(fontsize = 8),
+hm <- ComplexHeatmap::Heatmap(test_merged, col=col_fun, width = ncol(test_merged)*unit(6, "mm"), 
+    height = nrow(test_merged)*unit(3, "mm"), name="Mutation Present", column_names_gp = grid::gpar(fontsize = 8),
       row_names_gp = grid::gpar(fontsize = 8),
         layer_fun = function(j, i, x, y, width, height, fill) {
               if (TRUE) {
                   grid.rect(x = x, y = y, width = width, height = height,
                                 default.units = "native", just = "center",
                                               gp = gpar(lwd = 1, col = "white", fill = NA))
+
                                                 }
-                                                  }
-                                                    ) 
+                                                  },
+                                                    cluster_rows=row.clus,
+                                                      cluster_columns=col.clus
+                                                        )
+
 ComplexHeatmap::draw(hm,  heatmap_legend_side = "left")
 
 dev.off()

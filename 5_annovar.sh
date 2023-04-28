@@ -57,11 +57,14 @@ ONEKG_VCF="${REFERENCE_DIR}/GATK_Resource_Bundle_hg38/1000G_phase1.snps.high_con
 DBSNP_VCF="${REFERENCE_DIR}/GATK_Resource_Bundle_hg38/Homo_sapiens_assembly38.dbsnp138.vcf.gz"
 MILLS_VCF="${REFERENCE_DIR}/GATK_Resource_Bundle_hg38/Mills_and_1000G_gold_standard.indels.hg38.vcf.gz"
 AXIOM_VCF="${REFERENCE_DIR}/GATK_Resource_Bundle_hg38/Axiom_Exome_Plus.genotypes.all_populations.poly.hg38.vcf.gz"
-
-
 SNP_PREFIX=${SAMPLE%.vcf.gz}
 VCF_FILE="${RESULTS_DIR}/${SAMPLE}"
 SCRIPT_DIR="${PIPELINE_DIR}/scripts"
+
+#This is a text file containing blacklisted mutations, edit this text file not stuff here to add or remove from blacklist
+#Note I used wildcard with the text in this file, so make sure to be specific with your genes or be ready for classes
+#of genes to be removed from the resulting tsv file.
+BLACK_LIST="${PIPELINE_DIR}/mutation_blacklist.txt"
 
 mkdir -p $RESULTS_DIR
 cd $RESULTS_DIR
@@ -375,7 +378,18 @@ grep -f final_sites *_joint_germline_merged_extract_snp.hg38_multianno.tsv | gre
 ## add back header
 head -n1 *_joint_germline_merged_extract_snp.hg38_multianno.tsv > header
 cat header final_clonal_somatic_calls_pre.tsv >  01_final_clonal_somatic_snvs.tsv
+cat 01_final_clonal_somatic_snvs.tsv > no_black_list_clonal_snvs.tsv
 
+## remove mutations from blacklist
+input_file="01_final_clonal_somatic_snvs.tsv"
+filter_file=$BLACK_LIST
+while IFS= read -r value
+do
+  if [[ ! -z "$value" ]]; then
+      awk -v filter_value="$value" '!(($49 ~ ("^" filter_value)))' "$input_file" > tmp_snvs.txt
+        fi
+        done < "$filter_file"
+mv tmp_snvs.txt 01_final_clonal_somatic_snvs.tsv
 
 ##### filter for final indel somatic calls
 ### Pull out sites from somatic file with 10 reads and AF>0.4
@@ -409,6 +423,18 @@ grep -f final_indel_sites *_joint_germline_merged_extract_indel.hg38_multianno.t
 head -n1 *_joint_germline_merged_extract_indel.hg38_multianno.tsv > indel_header
 cat indel_header final_clonal_indel_calls_pre.tsv >  01_final_clonal_indel_calls.tsv
 
+cp 01_final_clonal_indel_calls.tsv no_black_list_clonal_indels.tsv
+
+input_file="01_final_clonal_indel_calls.tsv"
+filter_file=$BLACK_LIST
+while IFS= read -r value
+do
+  if [[ ! -z "$value" ]]; then
+      awk -v filter_value="$value" '!(($48 ~ ("^" filter_value)))' "$input_file" > tmp_indels.txt
+        fi
+        done < "$filter_file"
+
+mv tmp_indels.txt 01_final_clonal_indel_calls.tsv
 
 cat final_clonal_* > 01_final_clonal_snp_indel_calls.tsv
 
