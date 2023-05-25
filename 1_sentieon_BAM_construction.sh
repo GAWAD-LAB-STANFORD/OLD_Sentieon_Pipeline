@@ -77,14 +77,21 @@ BAM_SUFFIX=".bqsr.bam"
 echo -e "START: $(date)\nSentieon Pipeline\nResults dir: $RESULTS_DIR\nSample: $SAMPLE\nRef fasta: $REF_FASTA" >> $SENTIEON_STATUS
 cd $RESULTS_DIR
 
+ml purge
 ml gsl/2.3
 ml java/1.8.0_131
-ml biology samtools bedtools gatk bcftools
+#ml biology samtools bedtools gatk bcftools
 
-ml biology bwa samtools
+#ml biology bwa samtools
+
+ml biology samtools/1.8 bedtools/2.30.0 gatk/4.1.4.1 bcftools/1.8
+
 module load biology sentieon/202112.01
 export SENTIEON_INSTALL_DIR=/share/software/user/restricted/sentieon/202112.01/ #your Sentieon package location
 export SENTIEON_LICENSE=license4.stanford.edu:5443 #your license file location
+
+echo DEBUG 1_sentieon_BAM_construction.sh: The line below has the module list:
+module list
 
 R1_FASTQ=${FASTQ_DIR}"/"${SAMPLE}${R1_SUFFIX}
 R2_FASTQ=${FASTQ_DIR}"/"${SAMPLE}${R2_SUFFIX}
@@ -192,6 +199,10 @@ if [ $SKIP_BAM -eq 0 ]; then
 	sentieon driver -t $NUMBER_THREADS --algo QualCal --plot \
 	    --before ${SAMPLE}_recal_data.table --after ${SAMPLE}_recal_data.table.after ${SAMPLE}_recal_result.csv
 	sentieon plot QualCal -o ${SAMPLE}_BQSR_PDF ${SAMPLE}_recal_result.csv
+
+echo DEBUG 1_sentieon_BAM_construction.sh: The line below has the  module    list:
+module list
+
 	echo "### Base quality score recalibration Sample: $SAMPLE ### - END: $(date)" >> $SENTIEON_STATUS
 
 

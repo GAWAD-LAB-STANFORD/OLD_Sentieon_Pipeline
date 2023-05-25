@@ -120,6 +120,9 @@ ml gsl/2.3 java/1.8.0_131
 ml biology samtools/1.6 bcftools/1.6 bedtools gatk/4.1.4.1
 module load biology sentieon/202112.01
 
+echo DEBUG 1.5_metrics_caalc.sh: The line below has the  module list:
+module list
+
 export SENTIEON_INSTALL_DIR=/share/software/user/restricted/sentieon/202112.01/ #your Sentieon package location
 export SENTIEON_LICENSE=license4.stanford.edu:5443 #your license file location
 
@@ -375,6 +378,9 @@ rm -rf *_temp_qualimap_output
  sed 's/ /\t/g' | awk '{$32=$13/$19; print}' | sed 's/ /\t/g' | awk '{$33=$14/$19; print}' | sed 's/ /\t/g' | awk '{$34=$15/$19; print}' | sed 's/ /\t/g' | awk '{$35=$16/$19; print}'  | sed 's/ /\t/g' | awk '{$36=$17/$19; print}'  | \
  sed 's/ /\t/g' | awk '{$37=$18/$19; print}'  | sed 's/ /\t/g' | cut -f20- > ${MOS_RESULTS_DIR}/${SAMPLE}.exome.thresholds
  echo "exome done"
+
+echo DEBUG 1.5_metrics_calac.sh: The line below has the  module    list:
+module list
 
 echo "###Calculating QC METRICS Done #### Sample: $SAMPLE Time: $(date)" >> $SENTIEON_STATUS
 

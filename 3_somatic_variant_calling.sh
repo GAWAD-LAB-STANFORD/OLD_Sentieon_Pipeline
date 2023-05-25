@@ -15,6 +15,9 @@ module load biology sentieon/202112.01
 export SENTIEON_INSTALL_DIR=/share/software/user/restricted/sentieon/202112.01/ #your Sentieon package location
 export SENTIEON_LICENSE=license4.stanford.edu:5443 #your license file location
 
+echo DEBUG 3_somatic_variant_caalling.sh: The line below has the  module    list:
+module list
+
 RESULTS_DIR=$1
 REFERENCE_DIR=$2
 REF_FASTA=$3
@@ -118,6 +121,8 @@ SEGMENTS="${CONTAMINATION_DATA}.segments"
 
 
 
+echo DEBUG 3_somatic_variant_caalling.sh: The line below has the  module    list:
+module list
 
 echo "### Variant calling ### - END: $(date)"
 

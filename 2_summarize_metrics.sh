@@ -23,8 +23,12 @@ echo project is ${PROJECT}
 
 pwd
 
+ml purge
 ml java/11.0.11 R/4.2.0 biology samtools/1.8
 export R_LIBS="/home/groups/cgawad/R_LIBS"
+
+echo DEBUG 2_summarize_metrics.sh: The line below has the  module    list:
+module list
 
 echo "### Summarizing metrics ### - START: $(date)"
 SAMPLE_READ_COUNTS="${PROJECT}.sample_read_counts.tsv"
@@ -262,5 +266,7 @@ fi
 #rm 01.${PROJECT}.data.quality.tsv
 #fi
 
+echo DEBUG 2_summarize_metrics.sh: The line below has the  module    list:
+module list
 echo "### Deleting intermediate files ### - END: $(date)"
 echo -e "END: $(date)\nRuntime: $(($(date +%s)-$START_TIME)) seconds"

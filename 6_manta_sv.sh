@@ -17,11 +17,14 @@ TARGETED=$5
 ml purge
 ml system xz/5.2.3
 ml curl/7.54.0
-ml php/7.3.0 gsl/2.3 biology bedtools samtools/1.8 htslib/1.8
+ml php/7.3.0 gsl/2.3 biology bedtools/2.27.1 samtools/1.8 htslib/1.8
 ml java/1.8.0_131
 export R_LIBS="/home/groups/cgawad/R_LIBS"
 
 export manta=/oak/stanford/groups/cgawad/Sequencing_Analysis_Tools/manta-1.6.0.centos6_x86_64/bin
+
+echo DEBUG: 6_manta_sv.sh, printing modules on next line
+module list
 
 #this isn't gonna work, gotta do one manta call for somatic, specifying --normalBam and --tumorBam, and one manta call for germline which is the same as what ur doing, can use normal_sample_name to figure out normal one, idk what best method for the others is, may want to do a step 6 instead and pass bams in yeah i think that works better
 
@@ -110,7 +113,7 @@ mv *_Manta_SV_Calls Manta_SV_calls_all/
 
 ml purge
 ml system gsl/2.3 poppler/0.47.0
-ml devel php biology bedtools samtools/1.6 gatk/4.1.4.1 bedtools samtools/1.8 vcftools/0.1.15
+ml devel php biology bedtools/2.27.1 samtools/1.6 gatk/4.1.4.1 bedtools samtools/1.8 vcftools/0.1.15
 ml java/1.8.0_131 perl/5.26.0 python/3.6.1
 
 mkdir SigProfiler_Germline_PDFs
@@ -153,6 +156,8 @@ cut -f4,5,115,119 01_final_clonal_somatic_calls.tsv | grep -E '0/1|1\|1|1/1|0\|1
 #mv *calls_pre* mutation_calls/
 
 
+echo DEBUG: 6_manta_sv.sh, printing modules on next line
+module list
 
 rm -rf $RESULTS_DIR/tmp*
 echo "results directory is ${RESULTS_DIR}"

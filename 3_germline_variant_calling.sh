@@ -29,8 +29,15 @@ module load biology sentieon/202112.01
 export SENTIEON_INSTALL_DIR=/share/software/user/restricted/sentieon/202112.01/ #your Sentieon package location
 export SENTIEON_LICENSE=license4.stanford.edu:5443 #your license file location
 
+echo DEBUG 3_germline_variant_calling.sh: The line below has the  module    list:
+module list
+
 echo "### Variant calling ### - START: $(date)"
 sentieon driver -t $NUMBER_THREADS -r $REF_FASTA -i $REALIGNED_BAM --interval $TARGETS_BED\
     -q ${SAMPLE_NAME}_recal_data.table --algo Haplotyper --emit_mode gvcf \
      $VARIANT_VCF
+
+
+echo DEBUG 3_germline_variant_caalling.sh: The line below has the  module    list:
+module list
 echo "### Variant calling ### - END: $(date)"

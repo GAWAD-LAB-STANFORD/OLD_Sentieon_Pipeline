@@ -9,10 +9,14 @@
 #SBATCH --time=4-00:00:00
 
 ml purge
-ml biology bwa samtools java
+ml biology bwa/0.7.17 samtools/1.8 
+ml java/1.8.0_131
 module load biology sentieon/202112.01
 export SENTIEON_INSTALL_DIR=/share/software/user/restricted/sentieon/202112.01/ #your Sentieon package location
 export SENTIEON_LICENSE=license4.stanford.edu:5443 #your license file location
+
+echo DEBUG: 4_joint_genotyping.sh, printing modules on next line
+module list
 
 #SAMPLE_ARRAY=( $(echo ${1} | sed 's/:/ /g') )
 #SAMPLE=${SAMPLE_ARRAY[$(( $SLURM_ARRAY_TASK_ID - 1 ))
@@ -53,9 +57,15 @@ if [ ! -f $OUT_TN_VCF ]; then
     exit 1
 fi
 
+echo DEBUG: 4_joint_genotyping.sh, printing modules on next line
+module list
+
 ml purge
-ml biology bcftools
-ml biology samtools
+ml biology bcftools/1.8
+ml biology samtools/1.8
+
+echo DEBUG: 4_joint_genotyping.sh, printing modules on next line
+module list
 
 bcftools index ${JOINT_VCF}
 bgzip -f ${JOINT_VCF}
