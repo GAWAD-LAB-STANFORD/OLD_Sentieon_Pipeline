@@ -5,7 +5,7 @@
 #SBATCH --nodes=1
 #SBATCH --time=6-23:00:00
 #SBATCH --partition=cgawad
-#SBATCH --mem=120G
+#SBATCH --mem=180G
 
 
 echo "### Annotating SNPs and Indels ###: $(date)"
@@ -18,6 +18,8 @@ ml math py-numpy/1.19.2_py36 py-pandas/1.0.3_py36
 export PATH=${PYTHON_LIBS}:$PATH
 export PYTHONPATH=${PYTHON_LIBS_SITE_PACKAGES}:$PYTHONPATH
 
+echo python libs is ${PYTHON_LIBS}
+echo python libs site packages is ${PYTHON_LIBS_SITE_PACKAGES}
 
 SAMPLE_STRING=$1
 SAMPLE_ARRAY=( $(echo ${SAMPLE_STRING} | sed 's/:/ /g') )
@@ -352,16 +354,16 @@ awk '$126>0.4 && $127>9' *_svc_merged_extract_snp.hg38_multianno.tsv | cut -f1-5
 
 #this only pulls snp's is that okay?
 ## pull Mutect calls out of GATK file
-grep -f candidates *_joint_germline_merged_extract_snp.hg38_multianno.tsv > all_variants.tsv
+grep -f candidates *_joint_germline_merged_extract_snp.hg38_multianno.tsv > 01_all_snv_variants.tsv
 
-head -n 1 *_joint_germline_merged_extract_snp.hg38_multianno.tsv > 01_all_somatic_snvs.tsv
-cat all_variants.tsv >> 01_all_somatic_snvs.tsv
+head -n 1 *_joint_germline_merged_extract_snp.hg38_multianno.tsv > 01_all_somatic_snvs_head.tsv
+cat 01_all_somatic_snvs_head.tsv 01_all_snv_variants.tsv > 01_all_somatic_snvs.tsv
 
 ## find sites with >1 sample called
-awk '$119 == "0/1" || $119 == "1/1"' 01_all_variants.tsv | cut -f1-5 | sort | uniq -c | awk '$1>1' | cut -c9- | sort > multiple_cells
+awk '$119 == "0/1" || $119 == "1/1"' 01_all_snv_variants.tsv | cut -f1-5 | sort | uniq -c | awk '$1>1' | cut -c9- | sort > multiple_cells
 
 ## pull out calls with >1 sample called
-grep -f multiple_cells 01_all_variants.tsv > candidates.tsv
+grep -f multiple_cells 01_all_snv_variants.tsv > candidates.tsv
 
 ## calculate allele frequency for each call
 awk '{gsub(",","\t",$116)}1' candidates.tsv | sed 's/ /\t/g' | awk '{gsub("0","0.000001",$117)}1' | sed 's/ /\t/g' | awk '$118=$117/($116+$117)' | sed 's/ /\t/g' | awk '$123 = $1"_"$2"_"$3"_"$4"_"$5' | sed 's/ /\t/g'  > all_variants_AF.tsv
@@ -381,6 +383,7 @@ cat header final_clonal_somatic_calls_pre.tsv >  01_final_clonal_somatic_snvs.ts
 cat 01_final_clonal_somatic_snvs.tsv > no_black_list_clonal_snvs.tsv
 
 ## remove mutations from blacklist
+#looks like this black listing thing is completley broken 
 input_file="01_final_clonal_somatic_snvs.tsv"
 filter_file=$BLACK_LIST
 while IFS= read -r value
@@ -389,7 +392,7 @@ do
       awk -v filter_value="$value" '!(($49 ~ ("^" filter_value)))' "$input_file" > tmp_snvs.txt
         fi
         done < "$filter_file"
-mv tmp_snvs.txt 01_final_clonal_somatic_snvs.tsv
+mv tmp_snvs.txt 01_black_listed_final_clonal_somatic_snvs.tsv
 
 ##### filter for final indel somatic calls
 ### Pull out sites from somatic file with 10 reads and AF>0.4
@@ -479,7 +482,6 @@ sbatch -c 2 --mem=32G -p cgawad --time=24:00:00 -e $STD_ERR_OUT_DIR/%A_${TSV_NAM
 #awk '$62 > 40' *_joint_germline_merged_extract_snp.hg38_multianno.tsv > temp_mq40.tsv
 #awk '$33 > 0' temp_mq40.tsv > 01_all_mutect_germline_included.tsv
 
-mv all_variants.tsv 01_all_variants.tsv
 
 ## this file is very big but creates a conveniently named germline file with all mutation calls for the user to look through, might have a
 ## header missmatch problem tho
@@ -543,6 +545,12 @@ conda deactivate
 
 conda activate /home/groups/cgawad/miniconda3/envs/scan2_sigs 
 
+
+echo after activating conda, the packages are:
+conda list
+echo python libs is ${PYTHON_LIBS}
+echo python libs site packages is ${PYTHON_LIBS_SITE_PACKAGES}
+
 SIGS_OUTPUTS=$RESULTS_DIR/deconstructSigsOutputs
 mkdir -p $SIGS_OUTPUTS
 
@@ -591,12 +599,12 @@ cat functional_indels2 >> 01_functional_clonal_somatic_indels.tsv
 Rscript --verbose $PIPELINE_DIR/post_pipeline_heatmap.R --project snv_indel --directory $RESULTS_DIR --snv_filename 01_final_clonal_somatic_snvs.tsv --indel_filename 01_final_clonal_indel_calls.tsv > $STD_ERR_OUT_DIR/post_pipeline_heatmaps.Rout 2>&1
 
 
-## this way of doing things is deprecated
-#mkdir -p 01_final_outputs
-#rsync -a ${RESULTS_DIR}/01* 01_final_outputs/
-#
-##PLEASE JUST PUT IT IN THE FOLDER WHY DOES THE PDF RANDOMLY GET DELTED WTF
-#rsync -a *vaf_heatmap.pdf 01_final_outputs/
+# this way of doing things is deprecated
+mkdir -p 01_final_outputs
+rsync -a --exclude '01_final_outputs' ${RESULTS_DIR}/01* 01_final_outputs/
+
+#PLEASE JUST PUT IT IN THE FOLDER WHY DOES THE PDF RANDOMLY GET DELTED WTF
+rsync -a *vaf_heatmap.pdf 01_final_outputs/
 
 if [[ $EMAIL -eq 1 ]]; then
                 # Email the user when the job is started if --email flag was set in submit_all
@@ -620,7 +628,7 @@ rm temp_mq40.tsv
 rm *bed
 rm *.g.vcf.gz*
 rm -rf *gdb
-rm -rf tmp*
+#rm -rf tmp*
 #rm $RESULTS_DIR/*allsample*
 rm *marked.bam*
 rm *list

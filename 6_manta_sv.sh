@@ -152,7 +152,6 @@ cut -f4,5,115,119 01_final_clonal_somatic_calls.tsv | grep -E '0/1|1\|1|1/1|0\|1
 #mv all_variants* mutation_calls/
 #mv *calls_pre* mutation_calls/
 
-rm ${RESULTS_DIR}/01* 
 
 
 rm -rf $RESULTS_DIR/tmp*

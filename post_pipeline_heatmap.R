@@ -162,7 +162,8 @@ row.clus <- hclust(data.dist, "ward.D")
 data.dist.g <- vegdist(t(test_merged), method = "jaccard")
 col.clus <- hclust(data.dist.g, "ward")
 
-pdf(file=paste0(directory, "/01_",project, "_vaf_heatmap.pdf"), height = 8, width = 12)
+#width and height of the pdf is the width and height of the plot + some extra mm for wiggle room
+pdf(file=paste0(directory, "/01_",project, "_vaf_heatmap.pdf"), height = nrow(test_merged)*0.04 * 3 + 5, width = ncol(test_merged)*0.04 * 6 + 10)
 
 hm <- ComplexHeatmap::Heatmap(test_merged, col=col_fun, width = ncol(test_merged)*unit(6, "mm"), 
     height = nrow(test_merged)*unit(3, "mm"), name="Mutation Present", column_names_gp = grid::gpar(fontsize = 8),
