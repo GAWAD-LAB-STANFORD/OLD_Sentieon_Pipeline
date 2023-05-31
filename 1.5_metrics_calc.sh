@@ -117,7 +117,7 @@ cd $RESULTS_DIR
 
 ml purge
 ml gsl/2.3 java/1.8.0_131
-ml biology samtools/1.6 bcftools/1.6 bedtools gatk/4.1.4.1
+ml biology samtools/1.6 bcftools/1.6 bedtools/2.30.0 gatk/4.1.4.1
 module load biology sentieon/202112.01
 
 echo DEBUG 1.5_metrics_caalc.sh: The line below has the  module list:

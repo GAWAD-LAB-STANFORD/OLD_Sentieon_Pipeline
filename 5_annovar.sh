@@ -7,6 +7,8 @@
 #SBATCH --partition=cgawad
 #SBATCH --mem=180G
 
+#this is for debugging, when more detailed error logs not necessary comment set -x
+set -x
 
 echo "### Annotating SNPs and Indels ###: $(date)"
 ml purge
@@ -55,6 +57,7 @@ echo "${SLURM_ARRAY_TASK_ID} is the task id"
 echo "${SAMPLE_STRING} is the sample string"
 echo "${SAMPLE} is the sample"
 echo "${RESULTS_DIR} is the results_dir"
+echo "$TARGETED is targeted" 
 
 HAPMAP_VCF="${REFERENCE_DIR}/GATK_Resource_Bundle_hg38/hapmap_3.3.hg38.vcf.gz"
 OMNI_VCF="${REFERENCE_DIR}/GATK_Resource_Bundle_hg38/1000G_omni2.5.hg38.vcf.gz"

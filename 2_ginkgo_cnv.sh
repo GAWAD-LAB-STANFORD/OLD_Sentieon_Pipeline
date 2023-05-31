@@ -56,8 +56,12 @@ FULL_WORK_DIR="${RESULTS_DIR}/ginkgo_outputs/${WORK_DIR}"
 echo -e "START: $(date)\nBam dir: ${BAM_DIR}\nResults dir: $RESULTS_DIR\nBam regex: ${BAM_REGEX}\nBam suffix: ${BAM_SUFFIX}\nKb bin size: $KB_BIN_SIZE\nFull work dir: $FULL_WORK_DIR"
 
 ml purge
-ml php/7.3.0 ghostscript/9.53.2 java gsl/2.3 R/4.0.2 biology bedtools samtools/1.8
+ml php/7.3.0 ghostscript/9.53.2 java/1.8.0_131 gsl/2.3 R/4.0.2 biology bedtools/2.27.1 samtools/1.8
 export R_LIBS="/home/groups/cgawad/R_LIBS"
+
+echo DEBUG: 2_ginkgo_cnv.sh, printing modules on next line
+module list
+
 SAMPLE_ARRAY=( $(find ${BAM_DIR} -maxdepth 1 -regextype sed -regex ".*${BAM_REGEX}" -exec basename {} \; | sed "s/${BAM_SUFFIX}//") )
 echo -e "Number of samples: ${#SAMPLE_ARRAY[@]}\nSamples: ${SAMPLE_ARRAY[@]}"
 if [ -z $RESULTS_DIR ]; then
@@ -128,6 +132,9 @@ pdfunite ${RESULTS_DIR}/Ginkgo_CN_Plots/*CN.pdf ${RESULTS_DIR}/01_Combined_Ginko
 
 
 rsync -a ${RESULTS_DIR}/ginkgo_outputs $FINAL_DIR/
+
+echo DEBUG: 2_ginkgo_cnv.sh, printing modules on next line
+module list
 
 exit
 echo -e "END: $(date)\nRuntime: $(($(date +%s)-$START_TIME)) seconds"
