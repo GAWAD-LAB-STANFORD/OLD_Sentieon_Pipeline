@@ -1,0 +1,19 @@
+#!/bin/bash
+#
+#SBATCH --job-name=final_move
+#SBATCH --cpus-per-task=8
+#SBATCH --nodes=1
+#SBATCH --time=6-23:00:00
+#SBATCH --partition=cgawad
+#SBATCH --mem=120G
+
+RESULTS_DIR=$1
+FINAL_DIR=$2
+
+mkdir -p $FINAL_DIR
+
+chgrp oak_cgawad $RESULTS_DIR/*
+chmod g+rwx $RESULTS_DIR/*
+rsync -a $RESULTS_DIR/* $FINAL_DIR
+
+echo "current directory is `pwd`"
