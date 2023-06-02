@@ -51,9 +51,17 @@ Inputs: Merged vcf files, labeled with *merged* somewhere in the name
 Outputs: Various, most important is _multianno.tsv which will have your info about variants
 NOTE: Currently annotations include rows labeled as coming from normal sample in column "SAMPLE", pretty sure these rows are copied erroneously and the calls are indeed somatic variant calls for the experimental sample.
 
+Step6: Filtering variants | 6_filter_annotated_variants.sh
+Inputs: Result direcotry containnig annotated tsv files labeled with *_svc_merged_extract_snp.hg38_multianno.tsv and *_joint_germline_merged_extract_snp.hg38_multianno.tsv 
+Outputs: Various tsv files, usually labeled with 01* containing filtered variants. Pdf containing deconstructSigs plot, pdf containing VAF heatmap giving initial view of clones.
+
 Step6: Manta structual variant calling | 6_manta_sv.sh
 Inputs: deduped realigned recalibrated bam files
 Outputs: Folder with pdf figures of SV calling
+
+Step7: Moving files | 7_final_move.sh
+Inputs: Results directory, location of where final directory should be
+Outputs: Moves all files in the directory on SCRATCH to a final directory
 
 Sentieon instructions
 Sentieon loading and license
