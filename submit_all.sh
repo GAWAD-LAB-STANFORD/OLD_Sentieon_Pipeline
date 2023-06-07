@@ -14,6 +14,9 @@
 #PIPELINE_DIR="/oak/stanford/groups/cgawad/Scripts/Test_Sentieon_Pipeline"
 PIPELINE_DIR="/oak/stanford/groups/cgawad/Scripts/Sentieon_Pipeline"
 
+#using debug mode to troubleshoot comment if not necessary
+set -xv
+
 HELP="\
 Purpose: \n\t\
     This pipeline is built to run Sentieon \n\n\
@@ -960,7 +963,7 @@ if [ $STEP -eq 6 ]; then
         #SAMPLE=$( (find ${RESULTS_DIR} -name "${SAMPLE_PREFIX}*merged*.vcf" -exec basename {} \;) )
         echo -e "\nsbatch --dependency=afterany:$( IFS=$':'; echo "$DEPENDENCIES" ) -J $PROJECT \
         -e ${STD_ERR_OUT_DIR}/%A_manta_%x.err -o ${STD_ERR_OUT_DIR}/%A_manta_%x.out" >> $PIPELINE_STATUS
-        DEPENDENCIES+=( $(sbatch --parsable -e $STD_ERR_OUT_DIR/%A_6_filter_variants.err -o $STD_ERR_OUT_DIR/%A_6_filter_variants.err ${PIPELINE_DIR}/6_filter_annotated_variants.sh $PROJECT $RESULTS_DIR $EMAIL $PIPELINE_DIR $STD_ERR_OUT_DIR) )
+        DEPENDENCIES+=( $(sbatch --parsable -e $STD_ERR_OUT_DIR/%A_6_filter_variants.err -o $STD_ERR_OUT_DIR/%A_6_filter_variants.err ${PIPELINE_DIR}/6_filter_annotated_variants.sh $PROJECT $RESULTS_DIR $EMAIL $PIPELINE_DIR $STD_ERR_OUT_DIR $TARGETED) )
         DEPENDENCIES+=( $(sbatch --array=1-${TEMP_JOB_COUNT} --parsable -e $STD_ERR_OUT_DIR/%A_manta_%x.err -o $STD_ERR_OUT_DIR/%A_manta_%x.out ${PIPELINE_DIR}/6_manta_sv.sh \
                 $TEMP_SAMPLES_STRING $REF_FASTA $RESULTS_DIR $FINAL_DIR $TARGETED) )
 	 if [ $ONLY_STEP -eq 1 ]; then

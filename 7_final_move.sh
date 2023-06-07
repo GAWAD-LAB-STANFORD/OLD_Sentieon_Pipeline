@@ -10,6 +10,10 @@
 RESULTS_DIR=$1
 FINAL_DIR=$2
 
+cd $RESULTS_DIR
+mkdir -p 01_final_outputs
+rsync -a --exclude '01_final_outputs' ${RESULTS_DIR}/01* 01_final_outputs/
+
 mkdir -p $FINAL_DIR
 
 chgrp oak_cgawad $RESULTS_DIR/*

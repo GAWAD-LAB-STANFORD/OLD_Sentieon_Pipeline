@@ -9,33 +9,25 @@ library(pheatmap)
 ## Arguments
 #
 option_list = list(
-  make_option(c("--project"), type="character", default=NULL,
-              help="REQUIRED", metavar="character"),
   make_option(c("--directory"), type="character", default=NULL,
               help="REQUIRED", metavar="character"),
   make_option(c("--snv_filename"), type="character", default=NULL,
               help="REQUIRED", metavar="character"),
   make_option(c("--indel_filename"), type="character", default=NULL,
-              help="REQUIRED", metavar="character"),
-  make_option(c("--exome"), action = "store_true", default = FALSE,
-              help="optional [default = %default]")
+              help="REQUIRED", metavar="character")
 ); 
 
 opt <- parse_args(OptionParser(option_list=option_list))
 
 print(opt)
 
-if (is.null(opt$project) || is.null(opt$directory) || is.null(opt$snv_filename) || is.null(opt$indel_filename)) {
+if (is.null(opt$directory) || is.null(opt$snv_filename) || is.null(opt$indel_filename)) {
   stop("You must specify all required options. Use --help to get help.")
 }
 
 directory <- opt$directory 
 snvs <- opt$snv_filename 
 indels <- opt$indel_filename 
-exome <- opt$exome
-project <- opt$project
-
-
 
 
 # example command:
@@ -73,9 +65,6 @@ addColumns <- function(df) {
   print('VAF column created')
   df <- df %>% filter(MQ > 59)
   print('filtered mq')
-  if (exome){
-    df <- df %>% subset(!(Func.refGene %in% c('intronic')))
-  }
   print('removed intronic genes')
   return(df)
   }
@@ -156,6 +145,16 @@ col_fun = structure(c("#978f8f", "#b2182b"), names = c(0,1))
 
 test_merged <- as.matrix(apply(test_merged, 1:2, as.numeric))
 
+print("DEBUG: printing test_merged colnames")
+print(colnames(test_merged))
+print("DEBUG: printing test_Merged rownames")
+print(rownames(test_merged))
+print("DEBUG: printing first column then first row of test_Merged")
+print(test_merged[0,])
+print(test_merged[,0])
+#write.csv(test_merged, file='/scratch/users/sschulz/test_merged.csv')
+#vegdist is erroring, probably due to NA's ending up in matrix, check the inputs at the beginning, remove NAs and make sure correct column is used
+
 library(vegan)
 data.dist <- vegdist(test_merged, method = "jaccard")
 row.clus <- hclust(data.dist, "ward.D")
@@ -163,7 +162,7 @@ data.dist.g <- vegdist(t(test_merged), method = "jaccard")
 col.clus <- hclust(data.dist.g, "ward")
 
 #width and height of the pdf is the width and height of the plot + some extra mm for wiggle room
-pdf(file=paste0(directory, "/01_",project, "_vaf_heatmap.pdf"), height = nrow(test_merged)*0.04 * 3 + 5, width = ncol(test_merged)*0.04 * 6 + 10)
+pdf(file=paste0(directory, "/01_vaf_heatmap.pdf"), height = nrow(test_merged)*0.04 * 3 + 5, width = ncol(test_merged)*0.04 * 6 + 10)
 
 hm <- ComplexHeatmap::Heatmap(test_merged, col=col_fun, width = ncol(test_merged)*unit(6, "mm"), 
     height = nrow(test_merged)*unit(3, "mm"), name="Mutation Present", column_names_gp = grid::gpar(fontsize = 8),

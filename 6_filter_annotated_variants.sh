@@ -8,8 +8,9 @@
 #SBATCH --mem=180G
 
 
-#this is for debugging, when more detailed error logs not necessary comment set -x
-set -x
+#this is for debugging, when more detailed error logs not necessary comment set -xv
+
+set -xv
 
 echo "### Annotating SNPs and Indels ###: $(date)"
 ml purge
@@ -32,7 +33,9 @@ RESULTS_DIR=$2
 EMAIL=$3
 PIPELINE_DIR=$4
 STD_ERR_OUT_DIR=$5
+EXOME=$6
 
+echo PIPELINE_DIR is $PIPELINE_DIR
 
 	if [[ $EMAIL -eq 1 ]]; then
                 # Email the user when the job is started if --email flag was set in submit_all
@@ -41,8 +44,18 @@ STD_ERR_OUT_DIR=$5
 
 cd $RESULTS_DIR
 
-##### filter for final somatic calls
+SNV_DP_COLNUM=$( ($PIPELINE_DIR/colnum.sh *_svc_merged_extract_snp.hg38_multianno.tsv "AFDP") )
 
+#searching for AD and adding 1 to it bc there's 2 DP columns and 
+#every bioinformaticist writing programs right now should be 
+#put in prison
+
+INDEL_DP_COLNUM=$( ($PIPELINE_DIR/colnum.sh *joint_germline_merged_extract_indel.hg38_multianno.tsv "AD") )
+INDEL_DP_COLNUM=$( (expr $INDEL_DP_COLNUM + 1) )
+
+##### filter for final somatic calls
+#### AAAAAAAAAAA how do you even insert a variable value as the column number in awk
+#### :(
 ### Pull out sites from somatic file with 10 reads and AF>0.4
 awk '$126>0.4 && $127>9' *_svc_merged_extract_snp.hg38_multianno.tsv | cut -f1-5  | sort > candidates
 
@@ -221,7 +234,7 @@ sbatch -c 2 --mem=32G -p cgawad --time=24:00:00 -e $STD_ERR_OUT_DIR/%A_${TSV_NAM
 
 grep athogenic *germline_merged_extract*.tsv > known_pathogenic.tsv
 #head -n1 *snp*final.tsv > header2
-cat header known_pathogenic.tsv > 01_germline_known_pathogenic.tsv
+cat header known_pathogenic.tsv > germline_known_pathogenic.tsv
 
 grep athogenic *germline_merged_extract_snp*.tsv > snp_known_pathogenic.tsv
 cat header snp_known_pathogenic.tsv > 01_snp_germline_known_pathogenic.tsv
@@ -290,15 +303,15 @@ head -n 1 indel_header > 01_functional_clonal_somatic_indels.tsv
 cat functional_indels2 >> 01_functional_clonal_somatic_indels.tsv
 
 
-Rscript --verbose $PIPELINE_DIR/post_pipeline_heatmap.R --project snv_indel --directory $RESULTS_DIR --snv_filename 01_final_clonal_somatic_snvs.tsv --indel_filename 01_final_clonal_indel_calls.tsv > $STD_ERR_OUT_DIR/post_pipeline_heatmaps.Rout 2>&1
+Rscript --verbose $PIPELINE_DIR/post_pipeline_heatmap.R --directory=$RESULTS_DIR --snv_filename="01_final_clonal_somatic_snvs.tsv" --indel_filename="01_final_clonal_indel_calls.tsv" > $STD_ERR_OUT_DIR/post_pipeline_heatmaps.Rout 2>&1
 
 
 # this way of doing things is deprecated
-mkdir -p 01_final_outputs
-rsync -a --exclude '01_final_outputs' ${RESULTS_DIR}/01* 01_final_outputs/
+#mkdir -p 01_final_outputs
+#rsync -a --exclude '01_final_outputs' ${RESULTS_DIR}/01* 01_final_outputs/
 
 #PLEASE JUST PUT IT IN THE FOLDER WHY DOES THE PDF RANDOMLY GET DELTED WTF
-rsync -a *vaf_heatmap.pdf 01_final_outputs/
+#rsync -a *vaf_heatmap.pdf 01_final_outputs/
 
 if [[ $EMAIL -eq 1 ]]; then
                 # Email the user when the job is started if --email flag was set in submit_all

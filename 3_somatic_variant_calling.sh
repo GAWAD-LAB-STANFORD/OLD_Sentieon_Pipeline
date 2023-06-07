@@ -9,6 +9,8 @@
 #SBATCH --time=4-00:00:00
 #SBATCH --nice=[-20]
 
+set -xv
+
 ml purge
 ml biology bwa/0.7.17 samtools/1.8 java/1.8.0_131
 module load biology sentieon/202112.01
@@ -108,7 +110,24 @@ SEGMENTS="${CONTAMINATION_DATA}.segments"
       --normal_sample ${NORMAL_SAMPLE_NAME} \
       --dbsnp $dbSNP \
       --pon $PANEL_OF_NORMAL \
+      --disable_detector sv \
 	$OUT_TN_VCF
+
+#This command will filter out weird ALT alleles, note this overwrites the vcf file so use with caution
+#cat $OUT_TN_VCF | awk -F'\t' '/^#/ || $5 ~ /^[ACGTNacgtn<]+|\*|\.)$/' > $OUT_TN_VCF
+
+echo DEBUG: checking whether problematic alt allele was found:
+cat $OUT_TN_VCF | awk '{ if ($4 == "M") { print } }' 
+
+
+#NOTE you may additionally want to run this on the REF allele column, however
+#I am trying to prevent introducing additional errors so this is commented
+#out until its needed
+#cat $OUT_TN_VCF | awk -F'\t' '/^#/ || $4 ~ /^[ACGTNacgtn<]+|\*|\.)$/' > $OUT_TN_VCF
+
+#Comands to check presence of allele in ref and alt slot respectively
+#cat test.vcf | awk '{ if ($4 == "M") { print } }' 
+#cat alligator | awk '{ if ($5 == "<INS>") { print } }' 
 
 
 #sentieon driver -t $NUMBER_THREADS -r $REF_FASTA \

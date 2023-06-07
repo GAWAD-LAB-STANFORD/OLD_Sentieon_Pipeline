@@ -47,7 +47,7 @@ fi
 
 	if [[ $EMAIL -eq 1 ]]; then
                 # Email the user when the job is started if --email flag was set in submit_all
-        echo "Scan2 job for ${PROJECT} has started, with job name: ${SLURM_JOB_NAME}, start time: ${SLURM_JOB_START_TIME}. Please see ${PROJECT} folders std_err_out folder for more details. " | mailx -s "Scan2 job for ${PROJECT}:${SLURM_JOB_ID} has started" "${USER}@stanford.edu"
+        echo "Annotate variants job for ${PROJECT} has started, with job name: ${SLURM_JOB_NAME}, start time: ${SLURM_JOB_START_TIME}. Please see ${PROJECT} folders std_err_out folder for more details. " | mailx -s "Annotate variants job for ${PROJECT}:${SLURM_JOB_ID} has started" "${USER}@stanford.edu"
         fi
 
 
