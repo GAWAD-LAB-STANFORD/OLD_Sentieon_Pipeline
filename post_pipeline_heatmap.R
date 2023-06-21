@@ -156,6 +156,10 @@ col_fun = structure(c("#978f8f", "#b2182b"), names = c(0,1))
 
 test_merged <- as.matrix(apply(test_merged, 1:2, as.numeric))
 
+#enforce no rows with all 0's, these can appear in data because "germline" sample is included in data ("germline" should have no reads as somatic mutations). additionally its possible (although usually unlikely) that other non-germline cells do not have any reads for any after filtering
+test_merged <- test_merged[rowSums(test_merged[])>0,]
+print(test_merged)
+
 library(vegan)
 data.dist <- vegdist(test_merged, method = "jaccard")
 row.clus <- hclust(data.dist, "ward.D")

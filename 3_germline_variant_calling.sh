@@ -1,7 +1,7 @@
 #!/bin/bash
 
 #SBATCH --job-name=germline_calling
-#SBATCH --time=6-23:00:00
+#SBATCH --time=1-23:00:00
 #SBATCH --partition=cgawad
 #SBATCH --nodes=1
 #SBATCH --mem=115G

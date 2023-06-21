@@ -2,7 +2,7 @@
 #
 #SBATCH --job-name=1_sentieon_runner
 #SBATCH --cpus-per-task=12
-#SBATCH --time=4-00:00:00
+#SBATCH --time=2-00:00:00
 #SBATCH --partition=cgawad
 #SBATCH --nodes=1
 #SBATCH --mem=180G

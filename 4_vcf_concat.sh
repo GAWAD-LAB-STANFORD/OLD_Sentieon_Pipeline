@@ -2,7 +2,7 @@
 #
 #SBATCH --job-name=vcf_merge
 #SBATCH --nodes=1
-#SBATCH --time=4-00:00:00
+#SBATCH --time=2-00:00:00
 #SBATCH --partition=cgawad
 #SBATCH --cpus-per-task=2
 #SBATCH --mem=31G

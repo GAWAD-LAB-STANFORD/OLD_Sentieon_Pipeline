@@ -3,7 +3,7 @@
 #SBATCH --job-name=sentieon_submit_all
 #SBATCH --cpus-per-task=2
 #SBATCH --nodes=1
-#SBATCH --time=6-23:00:00
+#SBATCH --time=1-23:00:00
 #SBATCH --partition=cgawad
 #SBATCH --mem=30G
 

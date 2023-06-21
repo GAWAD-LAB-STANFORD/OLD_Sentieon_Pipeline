@@ -2,7 +2,7 @@
 #
 #SBATCH --job-name=1.5_metrics_calc
 #SBATCH --cpus-per-task=2
-#SBATCH --time=6-23:00:00
+#SBATCH --time=1-23:00:00
 #SBATCH --partition=cgawad
 #SBATCH --mem=31G
 #SBATCH --nodes=1

@@ -1,7 +1,7 @@
 #!/bin/bash
 #
 #SBATCH --job-name=sentieon_somatic_calling
-#SBATCH --time=4-00:00:00
+#SBATCH --time=2-00:00:00
 #SBATCH --partition=cgawad
 #SBATCH --nodes=1
 #SBATCH --cpus-per-task=8
@@ -10,7 +10,7 @@
 #SBATCH --nice=[-20]
 
 ml purge
-ml biology bwa/0.7.17 samtools/1.8 java/1.8.0_131
+ml biology bwa/0.7.17 samtools/1.8 java/1.8.0_131 bcftools/1.16
 module load biology sentieon/202112.01
 export SENTIEON_INSTALL_DIR=/share/software/user/restricted/sentieon/202112.01/ #your Sentieon package location
 export SENTIEON_LICENSE=license4.stanford.edu:5443 #your license file location
@@ -105,8 +105,17 @@ SEGMENTS="${CONTAMINATION_DATA}.segments"
       --normal_sample ${NORMAL_SAMPLE_NAME} \
       --dbsnp $dbSNP \
       --pon $PANEL_OF_NORMAL \
-	$OUT_TN_VCF
+	${OUT_TN_VCF}.before_filter
 
+#This command will filter out weird ALT alleles, note this overwrites the vcf file so use with caution
+cat $OUT_TN_VCF | awk -F'\t' '/^#/ || $5 ~ /^[ACGTNacgtn<]+|\*|\.)$/' > $OUT_TN_VCF
+
+#this command uses bcftools over awk and is more stringent, my preference is actually awk but bcftools was suggested by sentieon developer and will also likely avoid unintended consequences while on the flipside not preventing similar errors with other types of mutations
+#bcftools view -V 'bnd' ${OUT_TN_VCF}.before_filter | sentieon util vcfconvert - ${OUT_TN_VCF}
+
+
+echo DEBUG: checking whether problematic alt allele was found:
+cat $OUT_TN_VCF | awk '{ if ($4 == "M") { print } }'
 
 #sentieon driver -t $NUMBER_THREADS -r $REF_FASTA \
 #   --algo TNfilter --tumor_sample ${SAMPLE} \

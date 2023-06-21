@@ -25,6 +25,11 @@ while [ "$1" != "" ]; do
         --results-dir )     shift
                             RESULTS_DIR=$1
                             ;;
+		--table-name ) 		shift
+							RECAL_TABLE_NAME=$1
+							;;
+		--sample-bam )     shift
+							SAMPLE_BAM=$1
  
     esac
     shift
@@ -34,13 +39,11 @@ cd $RESULTS_DIR
 
 ##ONLY RUN THIS IF YOU ARE SURE THE BAM FILES ARE REALIGNED AND DEDUPED ALREADY
 
-for sample in $RESULTS_DIR/*.bam; do
-	SAMPLE=$(basename $sample)
-	SAMPLE=${SAMPLE%.realigned_deduped_sorted.bam}
-	sentieon driver -t $NUMBER_THREADS -r $REF_FASTA \
-            -i $sample --algo QualCal ${SAMPLE}_recal_data.table
+samtools index $SAMPLE_BAM
 
-done
+sentieon driver -t $NUMBER_THREADS -r $REF_FASTA \
+	-i $SAMPLE_BAM --algo QualCal ${RECAL_TABLE_NAME}
+
 #csv should be unecessary bug can edit this to get it later
 
 #sentieon driver -t $NUMBER_THREADS --algo QualCal --plot \

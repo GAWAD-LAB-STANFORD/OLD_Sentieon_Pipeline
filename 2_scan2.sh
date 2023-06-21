@@ -1,7 +1,7 @@
 #!/bin/bash
 #
 #SBATCH --job-name=Scan2
-#SBATCH --time=6-23:00:00
+#SBATCH --time=1-23:00:00
 #SBATCH --partition=cgawad
 #SBATCH --cpus-per-task=4
 #SBATCH --nodes=1
@@ -259,6 +259,8 @@ conda activate update_scan2
 
 SCAN2_RESULTS="Scan2_Results_${PROJECT}"
 
+mkdir -p $SCAN2_RESULTS
+
 #if [ -n $(ls /oak/stanford/groups/cgawad/Nonmalignant_Tissue/Seizure_EEG_Probes/220628_EEG_Probe_Deep_Exome/2022-06-30_EEG_project_Results/Scan2_Results_) ]; then
 #fi
 
@@ -390,9 +392,9 @@ if [ $STEP -eq 0 ]; then
 		echo "dependencies are: ${DEPENDENCIES[*]}" 
 
 		echo "***STARTING VARIANT CALLING NOW***"
-                 DEPENDENCIES+=( $(sbatch --verbose --array=1-${TEMP_JOB_COUNT} --parsable -e ${STD_ERR_OUT_DIR}/%A_mmq1_sentieon_variant_call_scan2_%x.err -o ${STD_ERR_OUT_DIR}/%A_mmq1_sentieon_variant_call_scan2_%x.out $PIPELINE_DIR/scan2_germline_call.sh --results-dir $RESULTS_DIR --sample-prefix $SAMPLE_PREFIX --normal-path $NORMAL_BAM_PATH --ref $REF_FASTA --dbsnp $DBSNP_VCF --scan2-results $SCAN2_RESULTS --regions-bed $TARGETS_BED --sample_string $BAM_SAMPLE_STRING --mmq 1 --bam_args echo ${BAM_ARGS}) )
+                 DEPENDENCIES+=( $(sbatch --verbose --array=1-${TEMP_JOB_COUNT} --parsable -e ${STD_ERR_OUT_DIR}/%A_mmq1_sentieon_variant_call_scan2_%x.err -o ${STD_ERR_OUT_DIR}/%A_mmq1_sentieon_variant_call_scan2_%x.out $PIPELINE_DIR/scan2_germline_call.sh --results-dir $RESULTS_DIR --sample-prefix $SAMPLE_PREFIX --normal-path $NORMAL_BAM_PATH --ref $REF_FASTA --dbsnp $DBSNP_VCF --scan2-results $SCAN2_RESULTS --regions-bed $TARGETS_BED --sample_string $BAM_SAMPLE_STRING --mmq 1 --pipeline_dir $PIPELINE_DIR --bam_args echo ${BAM_ARGS}) )
 
-		DEPENDENCIES+=( $(sbatch --verbose --array=1-${TEMP_JOB_COUNT} --parsable -e ${STD_ERR_OUT_DIR}/%A_mmq60_sentieon_variant_call_scan2_%x.err -o ${STD_ERR_OUT_DIR}/%A_mmq60_sentieon_variant_call_scan2_%x.out $PIPELINE_DIR/scan2_germline_call.sh --results-dir $RESULTS_DIR --sample-prefix $SAMPLE_PREFIX --normal-path $NORMAL_BAM_PATH --ref $REF_FASTA --dbsnp $DBSNP_VCF --scan2-results $SCAN2_RESULTS --regions-bed $TARGETS_BED --sample_string $BAM_SAMPLE_STRING --mmq 60 --bam_args echo ${BAM_ARGS}) )
+		DEPENDENCIES+=( $(sbatch --verbose --array=1-${TEMP_JOB_COUNT} --parsable -e ${STD_ERR_OUT_DIR}/%A_mmq60_sentieon_variant_call_scan2_%x.err -o ${STD_ERR_OUT_DIR}/%A_mmq60_sentieon_variant_call_scan2_%x.out $PIPELINE_DIR/scan2_germline_call.sh --results-dir $RESULTS_DIR --sample-prefix $SAMPLE_PREFIX --normal-path $NORMAL_BAM_PATH --ref $REF_FASTA --dbsnp $DBSNP_VCF --scan2-results $SCAN2_RESULTS --regions-bed $TARGETS_BED --sample_string $BAM_SAMPLE_STRING --mmq 60 --pipeline_dir $PIPELINE_DIR --bam_args echo ${BAM_ARGS}) )
 
 
 		### joint genotyping code block ends here ###

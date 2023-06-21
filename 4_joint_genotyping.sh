@@ -2,7 +2,7 @@
 #
 #SBATCH --job-name=sentieon_joint_genotyping
 #SBATCH --nodes=1
-#SBATCH --time=6-23:00:00
+#SBATCH --time=1-23:00:00
 #SBATCH --partition=cgawad
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=115G

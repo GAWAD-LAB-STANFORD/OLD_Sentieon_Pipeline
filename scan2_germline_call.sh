@@ -1,7 +1,7 @@
 #!/bin/bash
 
 #SBATCH --job-name=sentieon_germline_calling
-#SBATCH --time=6-23:00:00
+#SBATCH --time=1-23:00:00
 #SBATCH --partition=cgawad
 #SBATCH --nodes=1
 #SBATCH --mem=60G
@@ -47,6 +47,9 @@ while [ "$1" != "" ]; do
 	--mmq )		    shift
 			    MMQ=$1
 			    ;;
+	--pipeline_dir )    shift
+						PIPELINE_DIR=$1
+						;;
     esac
     shift
 done
@@ -68,6 +71,15 @@ export SENTIEON_INSTALL_DIR=/share/software/user/restricted/sentieon/202112.01/ 
 export SENTIEON_LICENSE=license4.stanford.edu:5443 #your license file location
 
 mkdir -p ${RESULTS_DIR}/${SCAN2_RESULTS}/gatk
+
+#if a recal table was not already made, make it now. the pipeline
+#produces this file naturally, but have had situations where
+#collaborators don't send recal data table so we can just 
+#make it ourselves
+if [ ! "$(ls -A "${SAMPLE_NAME}_recal_data.table")" ] || [ ! "$(ls -A "${SAMPLE_NAME}*bai")" ]; then
+    sh $PIPELINE_DIR/get_recal_table.sh --results-dir $RESULTS_DIR --table-name ${SAMPLE_NAME}_recal_data.table --sample-bam $REALIGNED_BAM
+fi
+
 
 echo "### Variant calling ### - START: $(date)"
 sentieon driver -t $NUMBER_THREADS -r $REF_FASTA -i $REALIGNED_BAM --interval $REGIONS_BED \

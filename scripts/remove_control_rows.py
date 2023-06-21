@@ -44,7 +44,7 @@ print('\n[Debug]: Print args:', args)
 
 
 def removeRows(df_path, normal_sample_name):
-    df = pd.read_csv(df_path, sep='\t')
+    df = pd.read_csv(df_path, sep='\t', index_col=False)
     return df[~df["SAMPLE"].str.contains(normal_sample_name)]
 
 
@@ -65,7 +65,7 @@ def removeRows(df_path, normal_sample_name):
 
 print(removeRows(df_path, normal_sample_name).head(10))
 
-removeRows(df_path, normal_sample_name).to_csv(path, sep = '\t')
+removeRows(df_path, normal_sample_name).to_csv(path, index=False, sep = '\t')
 
 
 # In[ ]:

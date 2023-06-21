@@ -3,10 +3,11 @@
 #SBATCH --job-name=step5_annvoar
 #SBATCH --cpus-per-task=8
 #SBATCH --nodes=1
-#SBATCH --time=6-23:00:00
+#SBATCH --time=1-23:00:00
 #SBATCH --partition=cgawad
 #SBATCH --mem=180G
 
+set -x 
 
 echo "### Annotating SNPs and Indels ###: $(date)"
 ml purge
@@ -349,8 +350,38 @@ fi
 
 ##### filter for final somatic calls
 
+###functions###
+
+make_unique_col_names(){
+	#takes a *text file* with the header and replaces
+    #all non-unique occurences of a word with
+	#a unique version
+	local header=$1
+	local counter=1
+	local stack=()
+	sed 's/\t/\n/g' $header > temp_header.tsv
+    cat temp_header.tsv > temp_tracker.tsv
+	while IFS="" read -r p || [ -n "$p" ]
+		do
+		  line=$( (printf '%s\n' "$p") )
+		  sed "s/$line//" temp_tracker.tsv > temp_tracker.tsv 
+		  if [ grep temp_tracker.tsv $line ]; then
+			sed "s/$line/${line}.${counter}/"
+			let "counter+=1"
+		  fi
+		done < new_header.tsv
+	
+}
+
 ### Pull out sites from somatic file with 10 reads and AF>0.4
-awk '$126>0.4 && $127>9' *_svc_merged_extract_snp.hg38_multianno.tsv | cut -f1-5  | sort > candidates
+VAF_COL_NUM=$( ($PIPELINE_DIR/colnum.sh *_svc_merged_extract_snp.hg38_multianno.no_germline.tsv AF.1) )
+DP_COL_NUM=$( ($PIPELINE_DIR/colnum.sh *_svc_merged_extract_snp.hg38_multianno.no_germline.tsv AFDP) )
+
+echo VAF col number is ${VAF_COL_NUM}
+
+#awk '$126>0.4 && $127>9' *_svc_merged_extract_snp.hg38_multianno.tsv | cut -f1-5  | sort > candidates
+
+awk -v VAF="$VAF_COL_NUM" -v DP="$DP_COL_NUM" '$VAF>0.4 && $DP>9' *_svc_merged_extract_snp.hg38_multianno.no_germline.tsv | cut -f1-5  | sort > candidates
 
 #this only pulls snp's is that okay?
 ## pull Mutect calls out of GATK file
@@ -360,7 +391,7 @@ head -n 1 *_joint_germline_merged_extract_snp.hg38_multianno.tsv > 01_all_somati
 cat 01_all_somatic_snvs_head.tsv 01_all_snv_variants.tsv > 01_all_somatic_snvs.tsv
 
 ## find sites with >1 sample called
-awk '$119 == "0/1" || $119 == "1/1"' 01_all_snv_variants.tsv | cut -f1-5 | sort | uniq -c | awk '$1>1' | cut -c9- | sort > multiple_cells
+awk '$119 == "0/1" || $119 == "1/1"' 01_all_somatic_snvs.tsv | cut -f1-5 | sort | uniq -c | awk '$1>1' | cut -c9- | sort > multiple_cells
 
 ## pull out calls with >1 sample called
 grep -f multiple_cells 01_all_snv_variants.tsv > candidates.tsv
@@ -396,7 +427,11 @@ mv tmp_snvs.txt 01_black_listed_final_clonal_somatic_snvs.tsv
 
 ##### filter for final indel somatic calls
 ### Pull out sites from somatic file with 10 reads and AF>0.4
-awk '$126>0.4 && $127>9' *_svc_merged_extract_indel.hg38_multianno.tsv | cut -f1-5  | sort > indel_candidates
+
+INDEL_VAF_COL_NUM=$( ($PIPELINE_DIR/colnum.sh *_svc_merged_extract_indel.hg38_multianno.no_germline.tsv AF.1) ) 
+INDEL_DP_COL_NUM=$( ($PIPELINE_DIR/colnum.sh *_svc_merged_extract_indel.hg38_multianno.no_germline.tsv AFDP) ) 
+
+awk -v DP="$INDEL_DP_COL_NUM" -v VAF="$INDEL_VAF_COL_NUM" '$VAF>0.4 && $DP>9' *_svc_merged_extract_indel.hg38_multianno.no_germline.tsv | cut -f1-5  | sort > indel_candidates
 ## pull Mutect calls out of GATK file
 grep -f indel_candidates *_joint_germline_merged_extract_indel.hg38_multianno.tsv > all_indel_variants.tsv
 
