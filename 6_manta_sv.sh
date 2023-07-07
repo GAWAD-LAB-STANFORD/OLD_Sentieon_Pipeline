@@ -3,7 +3,7 @@
 #SBATCH --job-name=manta_sv
 #SBATCH --cpus-per-task=8
 #SBATCH --nodes=1
-#SBATCH --time=1-23:00:00
+#SBATCH --time=1-00:00:00
 #SBATCH --partition=cgawad
 #SBATCH --mem=120G
 
@@ -162,9 +162,8 @@ rm -rf $RESULTS_DIR/*output
 mkdir -p $FINAL_DIR
 
 
-chgrp oak_cgawad $RESULTS_DIR/*
-chmod g+rwx $RESULTS_DIR/*
-rsync -a $RESULTS_DIR/* $FINAL_DIR
+#chmod g+rwx $RESULTS_DIR/*
+rsync -rl $RESULTS_DIR/* $FINAL_DIR
 
 echo "current directory is `pwd`"
 #rm -rf $RESULTS_DIR

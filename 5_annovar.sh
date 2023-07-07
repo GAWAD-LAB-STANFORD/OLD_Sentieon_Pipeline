@@ -3,7 +3,7 @@
 #SBATCH --job-name=step5_annvoar
 #SBATCH --cpus-per-task=8
 #SBATCH --nodes=1
-#SBATCH --time=1-23:00:00
+#SBATCH --time=1-00:00:00
 #SBATCH --partition=cgawad
 #SBATCH --mem=180G
 
@@ -16,6 +16,7 @@ ml java/1.8.0_131 perl/5.26.0 biology gatk/4.1.4.1 bedtools samtools/1.8 vcftool
 #export R_LIBS="/home/groups/cgawad/R_libs"
 ml python/3.6.1 system ghostscript/9.53.2
 ml math py-numpy/1.19.2_py36 py-pandas/1.0.3_py36
+ml R/4.2
 export PATH=${PYTHON_LIBS}:$PATH
 export PYTHONPATH=${PYTHON_LIBS_SITE_PACKAGES}:$PYTHONPATH
 

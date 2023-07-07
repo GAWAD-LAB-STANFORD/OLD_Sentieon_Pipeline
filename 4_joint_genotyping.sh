@@ -2,11 +2,10 @@
 #
 #SBATCH --job-name=sentieon_joint_genotyping
 #SBATCH --nodes=1
-#SBATCH --time=1-23:00:00
+#SBATCH --time=1-00:00:00
 #SBATCH --partition=cgawad
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=115G
-#SBATCH --time=4-00:00:00
 
 ml purge
 ml biology bwa samtools java

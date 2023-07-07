@@ -3,7 +3,7 @@
 #SBATCH --job-name=sentieon_submit_all
 #SBATCH --cpus-per-task=2
 #SBATCH --nodes=1
-#SBATCH --time=1-23:00:00
+#SBATCH --time=1-00:00:00
 #SBATCH --partition=cgawad
 #SBATCH --mem=30G
 
@@ -882,7 +882,7 @@ if [ $STEP -eq 4 ]; then
 	echo "variant vcf is: $(find -name "${SAMPLE_PREFIX}*_variant.vcf")"
 	if [ -n $NORMAL_SAMPLE_NAME ] && [ -n "$(find -name "${SAMPLE_PREFIX}*_variant.vcf")" ]; then
 		echo "starting vcf concat"
-		DEPENDENCIES+=( $(sbatch  --parsable  ${PIPELINE_DIR}/4_vcf_concat.sh $RESULTS_DIR $PROJECT $SAMPLE_PREFIX) )
+		DEPENDENCIES+=( $(sbatch  -e ${STD_ERR_OUT_DIR}/%A_somatic_merge_%x.err -o ${STD_ERR_OUT_DIR}/%A_somatic_merge_%x.out --parsable  ${PIPELINE_DIR}/4_vcf_concat.sh $RESULTS_DIR $PROJECT $SAMPLE_PREFIX) )
 	fi
 	if [ -n "$(find -name "${SAMPLE_PREFIX}*.g.vcf")" ]; then
 		echo "Joint genotyping - Start: $(date)" >> $PIPELINE_STATUS
@@ -896,7 +896,7 @@ if [ $STEP -eq 4 ]; then
 #		sentieon driver -r $REF_FASTA --algo GVCFtyper ${JOINT_VCF} ${SAMPLE_PREFIX}*.g.vcf
 
 
-		DEPENDENCIES+=( $(sbatch --parsable  \
+		DEPENDENCIES+=( $(sbatch --parsable -e ${STD_ERR_OUT_DIR}/%A_joint_genotyping_%x.err -o ${STD_ERR_OUT_DIR}/%A_joint_genotyping_%x.out \
 			${PIPELINE_DIR}/4_joint_genotyping.sh \
 			$RESULTS_DIR $REFERENCE_DIR $REF_FASTA $NUMBER_THREADS $PROJECT $TARGETS_BED) )
 	fi
