@@ -123,8 +123,6 @@ while [ "$1" != "" ]; do
 				;;
 	--step6 )		STEP=6
 				;;
-	--step7 )		STEP=7
-				;;
 	--stepQC )		STEP=15
 				;;
 	--temp_array_start )    shift
@@ -966,9 +964,6 @@ if [ $STEP -eq 6 ]; then
                 echo "--only_step argument given, exiting"
                 exit
          fi
-	sbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) -J $PROJECT \
-			-e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
-			${PIPELINE_DIR}/submit_all.sh --step7 ${OPTIONS[@]}
 
 fi
 

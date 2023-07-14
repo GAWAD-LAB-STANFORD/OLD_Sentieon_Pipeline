@@ -92,6 +92,9 @@ mkdir -p `pwd`/tmp10
 
     if [ $TARGETED -eq 1 ]; then
         echo "### Running VQSR on SNPs and Indels ### - START: $(date)"
+
+		#the USER ERROR that is raised here is perplexing but doesn't seem to stop from generating an output vcf file 
+
         gatk --java-options "-XX:+UseParallelGC -XX:ParallelGCThreads=4 -Xmx16G -Xms16G -Djava.io.tmpdir=`pwd`/tmp7" VariantRecalibrator \
             -V $VCF_FILE -O ${SNP_PREFIX}.merged.snp.recal \
             --tranches-file ${SNP_PREFIX}.merged.snp.recal.tranches \
@@ -202,16 +205,20 @@ fi
     echo "### Extracting SNPs and Indels ### - START: $(date)"
     SNP_EXTRACT=${SNP_PREFIX}_extract_snp
     INDEL_EXTRACT=${SNP_PREFIX}_extract_indel
-    gatk --java-options "-XX:+UseParallelGC -XX:ParallelGCThreads=2 -Xmx8G -Xms8G" SelectVariants \
+    
+	#entries get lost at this command for only porteus
+	#--java-options "-XX:+UseParallelGC -XX:ParallelGCThreads=2 -Xmx8G -Xms8G" <- removed this option from select variants in case this was causing the truncated file
+	gatk  SelectVariants \
         -R $REF_FASTA -V ${SNP_PREFIX}.merged.snp_vqsr.vcf.gz \
         -O "${SNP_EXTRACT}.vcf.gz" -select-type SNP
 
-    gatk --java-options "-XX:+UseParallelGC -XX:ParallelGCThreads=2 -Xmx8G -Xms8G" SelectVariants \
+    gatk SelectVariants \
         -R $REF_FASTA -V ${SNP_PREFIX}.merged.indel_vqsr.vcf.gz \
         -O "${INDEL_EXTRACT}.vcf.gz" -select-type INDEL
     echo "### Extracting SNPs and Indels ### - END: $(date)"
 
     echo "### Extracting SNPs and Indels ### - END: $(date)"
+#For some files, after SNP_EXTRACT the resulting file has lost all chromosomes besides 1st one, which seems to mean that it simply isnt scannign passed some variant for these files
 
 
 
